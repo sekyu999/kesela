@@ -298,10 +298,10 @@ function addPaceBar(stack, data, width, height) {
 }
 
 /**
- * 金額のまとまり（「あまり」「予備費」）。
- * 左に小さい見出し、右に大きい金額。その下に右よせで「あと◯日」、さらに下に帯。
+ * 金額の行（「あまり」「予備費」）。左に小さい見出し、右に大きい金額。
+ * 「あと◯日」は帯の下に小さく出す（addDaysLeft）
  */
-function addMoney(w, { label, text, daysLeft, size, capSize, minus }) {
+function addMoneyRow(w, { label, text, size, capSize, minus }) {
   const row = w.addStack();
   row.bottomAlignContent();
   const l = row.addText(label);
@@ -314,7 +314,10 @@ function addMoney(w, { label, text, daysLeft, size, capSize, minus }) {
   v.textColor = minus ? new Color('#b4382c') : TEXT;
   v.lineLimit = 1;
   v.minimumScaleFactor = 0.5;
+}
 
+/** 帯の下に右よせで出す「あと◯日」 */
+function addDaysLeft(w, daysLeft, capSize) {
   if (daysLeft === null || daysLeft === undefined) return;
   const foot = w.addStack();
   foot.addSpacer();
@@ -380,39 +383,43 @@ function buildWidget(data, family, note) {
     return w;
   }
 
-  // ホーム画面：日付 → あまり → 予備費 の順に、同じ形（見出し・金額・あと◯日・帯）で並べる
+  // ホーム画面：日付がいちばん大きい。その下に「あまり」「予備費」を同じ形で並べる
+  //   見出し＋金額 → 帯 → あと◯日（小さく右よせ）
   w.backgroundColor = BG;
   w.setPadding(12, 14, 12, 14);
   const sp = spendableOf(data);
   const barWidth = family === 'small' ? 128 : 300;
-  const bigSize = family === 'small' ? 22 : 26;
+  const bigSize = family === 'small' ? 20 : 24;
   const capSize = family === 'small' ? 10 : 11;
+  const gap = family === 'small' ? 11 : 14; // あまりと予備費の間
 
   const title = w.addText(todayText());
-  title.font = Font.boldSystemFont(family === 'small' ? 20 : 24);
+  title.font = Font.boldSystemFont(family === 'small' ? 28 : 34);
   title.textColor = TEXT;
-  w.addSpacer(4);
+  title.lineLimit = 1;
+  title.minimumScaleFactor = 0.6;
+  w.addSpacer(5);
   // 今月がどこまで来たかも、お金と同じように帯で出す
   addBar(w, (data.day - 1) / data.daysInMonth, barWidth, 4, SUB);
 
-  w.addSpacer(family === 'small' ? 9 : 11);
-  addMoney(w, {
+  w.addSpacer(gap);
+  addMoneyRow(w, {
     label: sp.value === null ? '' : sp.label,
     text: sp.value === null ? sp.label : yen(sp.value),
-    daysLeft: data.daysLeft,
     size: sp.value === null ? Math.round(bigSize * 0.6) : bigSize,
     capSize,
     minus: sp.value !== null && sp.value < 0,
   });
   w.addSpacer(3);
   addPaceBar(w, data, barWidth, 6);
+  w.addSpacer(2);
+  addDaysLeft(w, data.daysLeft, capSize);
 
   if (data.reserve?.on) {
-    w.addSpacer(family === 'small' ? 9 : 11);
-    addMoney(w, {
+    w.addSpacer(gap);
+    addMoneyRow(w, {
       label: '予備費',
       text: yen(data.reserve.balance),
-      daysLeft: data.reserve.daysLeft,
       size: bigSize,
       capSize,
       minus: data.reserve.balance < 0,
@@ -425,6 +432,8 @@ function buildWidget(data, family, note) {
       6,
       data.reserve.balance < 0 ? WARN : ACCENT
     );
+    w.addSpacer(2);
+    addDaysLeft(w, data.reserve.daysLeft, capSize);
   }
 
   if (family === 'large') {
