@@ -256,4 +256,7 @@ export default {
   '毎月 {amount} ずつ枠が増えます（たまる上限は {total}）': 'The pool grows by {amount} each month, up to {total}',
   '期間と金額を入れると、毎月増える枠が出ます': 'Enter the period and the amount to see how much the pool grows each month',
   '予備費から出す（支出・貯金額に入れない）': 'From the reserve (not counted as spending or savings)',
+  自由に使えるお金: 'Free to spend',
+  予備費を編集: 'Edit the reserve',
+  売り場を変えました: 'Changed the aisle',
 };

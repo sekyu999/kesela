@@ -247,10 +247,10 @@ function freeHtml(s) {
     return `<p class="notice kb-notice">${t('上の「貯金目標」を決めると、今月自由に使えるお金が出せます。')}</p>`;
   }
   const keep = s.savingsGoal + s.reserveAdd;
-  const total = Math.max(s.income + s.reserveUse, s.expense + keep, 1);
+  const total = Math.max(s.income, s.expense + keep, 1);
   const pct = (n) => `${(n / total) * 100}%`;
   return `<div class="kb-free ${s.free < 0 ? 'is-over' : ''}">
-    <div class="kb-free-head"><span>${t('今月自由に使えるお金')}</span><strong>${money(s.free)}</strong></div>
+    <div class="kb-free-head"><span>${t('自由に使えるお金')}</span><strong>${money(s.free)}</strong></div>
     <div class="kb-bar" role="img" aria-label="${esc(t('収入{income}、支出{expense}、貯金目標{goal}', { income: money(s.income), expense: money(s.expense), goal: money(s.savingsGoal) }))}">
       <span class="kb-bar-used" style="width:${pct(s.expense)}"></span>
       <span class="kb-bar-goal" style="width:${pct(keep)}"></span>
@@ -271,13 +271,12 @@ function reserveHtml(rs, rows) {
   const used = rows.filter((r) => r.reserve && r.type === 'expense');
   return `<div class="kb-reserve ${rs.over ? 'is-over' : ''}">
     <div class="kb-free-head">
-      <span>${t('予備費の残り')}</span>
+      <span>${t('予備費')}<button type="button" class="stat-edit" data-action="reserve" aria-label="${esc(t('予備費を編集'))}">${PEN_ICON}</button></span>
       <strong>${money(rs.balance)}<small class="kb-per">${t('/{target}', { target: money(rs.target) })}</small></strong>
     </div>
     <div class="kb-bar" role="img" aria-label="${esc(t('予備費の残り {balance}（枠 {target}）', { balance: money(rs.balance), target: money(rs.target) }))}">
       <span class="kb-bar-goal" style="width:${Math.max(0, Math.min(100, (rs.balance / Math.max(rs.target, 1)) * 100))}%"></span>
     </div>
-    <p class="note">${t('今月増える枠 {add}', { add: money(rs.add) })}${rs.spent ? t('・この月に使った額 {spent}', { spent: money(rs.spent) }) : ''}</p>
     ${
       used.length
         ? `<ul class="list compact-list">${used
@@ -292,9 +291,6 @@ function reserveHtml(rs, rows) {
             .join('')}</ul>`
         : ''
     }
-    <div class="row kb-reserve-btns">
-      <button type="button" class="btn btn-small" data-action="reserve">${t('予備費の設定')}</button>
-    </div>
   </div>`;
 }
 

@@ -111,6 +111,11 @@ export async function saveProduct(id, raw) {
   });
 }
 
+/** 売り場（カテゴリ）だけを変える（価格の画面から直せるように） */
+export async function setProductCategory(id, categoryId) {
+  await applyChanges(id, { categoryId: categoryId || null });
+}
+
 /** 在庫数を ±delta する（0〜999 の範囲に収める） */
 export async function changeStock(id, delta) {
   // 読み出しと書き込みを1つのトランザクションにまとめ、連打しても数がずれないようにする

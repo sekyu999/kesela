@@ -94,6 +94,11 @@ const addMonths = (ym, n) => {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 };
 const sum = (list) => list.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+const monthsBetween = (from, to) => {
+  const [y1, m1] = from.split('-').map(Number);
+  const [y2, m2] = to.split('-').map(Number);
+  return (y2 - y1) * 12 + (m2 - m1);
+};
 
 /**
  * 貯金目標を決める。
@@ -135,7 +140,15 @@ function reserveNow(setting, transactions, month) {
     balance += add - spent;
     m = addMonths(m, 1);
   }
-  return { on: true, add, spent, balance, target: amount };
+  // 「xか月にy円」の、今の期間の終わり（末日）まであと何日か
+  const periods = Math.floor(Math.max(0, monthsBetween(start, month)) / months) + 1;
+  const endMonth = addMonths(start, periods * months - 1);
+  const [ey, em] = endMonth.split('-').map(Number);
+  const end = new Date(ey, em, 0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const daysLeft = Math.max(0, Math.round((end - today) / 86400000) + 1);
+  return { on: true, add, spent, balance, target: amount, daysLeft };
 }
 
 async function loadMoney(key) {
@@ -284,6 +297,23 @@ function addPaceBar(stack, data, width, height) {
   return { over };
 }
 
+/** 大きな金額の下に出す1行（「余り・あと◯日」のように、左に見出し・右に残り日数） */
+function addCaption(stack, label, daysLeft, size) {
+  const row = stack.addStack();
+  row.centerAlignContent();
+  const l = row.addText(label);
+  l.font = Font.systemFont(size);
+  l.textColor = SUB;
+  l.lineLimit = 1;
+  l.minimumScaleFactor = 0.6;
+  if (daysLeft === null || daysLeft === undefined) return;
+  row.addSpacer();
+  const d = row.addText(`あと${daysLeft}日`);
+  d.font = Font.systemFont(size);
+  d.textColor = SUB;
+  d.lineLimit = 1;
+}
+
 /** 「支出」「貯金」などの1項目 */
 function addStat(stack, label, value, size) {
   const col = stack.addStack();
@@ -342,7 +372,7 @@ function buildWidget(data, family, note) {
 
   // ホーム画面
   w.backgroundColor = BG;
-  w.setPadding(12, 14, 10, 14);
+  w.setPadding(12, 14, 12, 14);
   const sp = spendableOf(data);
 
   const barWidth = family === 'small' ? 128 : 300;
@@ -365,23 +395,8 @@ function buildWidget(data, family, note) {
   big.textColor = sp.value !== null && sp.value < 0 ? new Color('#b4382c') : TEXT;
   big.lineLimit = 1;
   big.minimumScaleFactor = 0.5;
-  // 「余り」の下に「あと◯日」と「予備費 ◯◯円」を同じ形で並べる
-  const capRow = w.addStack();
-  capRow.centerAlignContent();
   const capSize = family === 'small' ? 10 : 11;
-  const cap = capRow.addText(sp.value === null ? 'アプリで設定するとここに出ます' : `${sp.label}・あと${data.daysLeft}日`);
-  cap.font = Font.systemFont(capSize);
-  cap.textColor = SUB;
-  cap.lineLimit = 1;
-  cap.minimumScaleFactor = 0.6;
-  if (data.reserve?.on) {
-    capRow.addSpacer();
-    const res = capRow.addText(`予備費 ${yen(data.reserve.balance)}`);
-    res.font = Font.systemFont(capSize);
-    res.textColor = data.reserve.balance < 0 ? new Color('#b4382c') : SUB;
-    res.lineLimit = 1;
-    res.minimumScaleFactor = 0.6;
-  }
+  addCaption(w, sp.value === null ? 'アプリで設定するとここに出ます' : sp.label, sp.value === null ? null : data.daysLeft, capSize);
 
   w.addSpacer(6);
   addPaceBar(w, data, barWidth, 8);
@@ -392,6 +407,25 @@ function buildWidget(data, family, note) {
   spent.textColor = TEXT;
   spent.lineLimit = 1;
   spent.minimumScaleFactor = 0.6;
+
+  // 予備費も「余り」と同じ形で：金額・あと◯日・残りの帯
+  if (data.reserve?.on) {
+    w.addSpacer(family === 'small' ? 7 : 9);
+    const res = w.addText(`予備費 ${yen(data.reserve.balance)}`);
+    res.font = Font.boldSystemFont(family === 'small' ? 13 : 15);
+    res.textColor = data.reserve.balance < 0 ? new Color('#b4382c') : TEXT;
+    res.lineLimit = 1;
+    res.minimumScaleFactor = 0.6;
+    addCaption(w, `枠 ${yen(data.reserve.target)}`, data.reserve.daysLeft, capSize);
+    w.addSpacer(4);
+    addBar(
+      w,
+      Math.max(0, data.reserve.balance) / Math.max(data.reserve.target, 1),
+      barWidth,
+      6,
+      data.reserve.balance < 0 ? WARN : ACCENT
+    );
+  }
 
   if (family === 'large') {
     w.addSpacer(10);
@@ -424,8 +458,8 @@ function buildWidget(data, family, note) {
     }
   }
 
-  w.addSpacer();
   if (note) {
+    w.addSpacer(4);
     const n = w.addText(note);
     n.font = Font.systemFont(10);
     n.textColor = SUB;

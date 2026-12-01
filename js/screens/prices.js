@@ -6,7 +6,7 @@ import { watch } from '../ui/live.js';
 import { openSheet } from '../ui/sheet.js';
 import { showErrors, bindErrorClear, formValues } from '../ui/form.js';
 import { toast } from '../ui/toast.js';
-import { listProducts, getProduct, saveProductOrder, deleteProduct, countRelated, ValidationError } from '../data/productRepo.js';
+import { listProducts, getProduct, saveProductOrder, setProductCategory, deleteProduct, countRelated, ValidationError } from '../data/productRepo.js';
 import {
   listStores,
   getStore,
@@ -236,20 +236,34 @@ export function mountProductPrices(box, productId, { onMissing, addClass = 'btn 
 }
 
 export async function openProductPriceSheet(productId) {
-  const product = await getProduct(productId);
+  const [product, categories] = await Promise.all([getProduct(productId), listCategories()]);
   if (!product) return;
   let stop = null;
   // 在庫を管理しない商品は在庫タブに出てこないので、ここから消せるようにする
   const canDelete = product.trackStock === false;
   const sheet = openSheet({
     title: t('{name}の価格', { name: product.name }),
-    body: `<div class="stack" id="price-detail"></div>
+    body: `<div class="field">
+        <label for="f-pcat">${t('売り場（カテゴリ）')}</label>
+        <select id="f-pcat" class="select" data-product-cat>
+          <option value="">${t('指定なし')}</option>
+          ${categories
+            .map((c) => `<option value="${c.id}" ${c.id === product.categoryId ? 'selected' : ''}>${esc(t(c.name))}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="stack" id="price-detail"></div>
       ${
         canDelete
           ? `<div class="form-actions"><button type="button" class="btn-danger-text" data-del-product>${t('この商品を削除')}</button></div>`
           : ''
       }`,
     onClose: () => stop?.(),
+  });
+
+  sheet.el.querySelector('[data-product-cat]').addEventListener('change', async (e) => {
+    await setProductCategory(productId, e.target.value);
+    toast(t('売り場を変えました'));
   });
 
   sheet.el.querySelector('[data-del-product]')?.addEventListener('click', async () => {
