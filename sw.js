@@ -3,7 +3,7 @@
 // そのため、ファイルを更新したときにキャッシュが原因で古い画面が出る、ということが起きにくい。
 
 // 版は node tools/release.mjs <版> で js/lib/version.js と一緒に上げる（APP_FILES もそのコマンドで作り直す）
-const CACHE = 'kesela-1.20.1';
+const CACHE = 'kesela-1.21.0';
 
 // オフラインでも開けるように最初に保存しておくファイル
 const APP_FILES = [
@@ -110,6 +110,7 @@ const APP_FILES = [
   'js/ui/sortable.js',
   'js/ui/startScreen.js',
   'js/ui/storeBadge.js',
+  'js/ui/suggest.js',
   'js/ui/themeList.js',
   'js/ui/toast.js',
   'js/ui/weekStart.js',

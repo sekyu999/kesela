@@ -35,7 +35,7 @@ export const title = '店舗・価格';
 /** 価格比較の画面（在庫タブのセグメントから呼ばれる） */
 export function mountCompare(el) {
   el.innerHTML = `<div class="stack" id="tab-body"></div>
-    <button type="button" class="fab" data-action="fab">${t('＋ 価格')}</button>`;
+    <button type="button" class="fab" data-action="add-product">${t('＋ 商品')}</button>`;
   bindActions(el);
   return renderCompare(el.querySelector('#tab-body'));
 }
@@ -55,9 +55,6 @@ function bindActions(el) {
     if (!target) return;
     const id = target.dataset.id;
     switch (target.dataset.action) {
-      case 'fab':
-        openPriceSheet();
-        break;
       case 'fab-store':
         openAddStoreSheet();
         break;
@@ -92,7 +89,7 @@ function renderCompare(body) {
         return;
       }
       if (products.length === 0) {
-        body.innerHTML = `<div class="placeholder">${t('「在庫」タブで商品を登録するか、右下の「＋ 価格」から追加すると、ここで価格を比べられます。')}</div>`;
+        body.innerHTML = `<div class="placeholder">${t('「在庫」タブで商品を登録するか、右下の「＋ 商品」で在庫を管理しない商品を追加すると、ここで価格を比べられます。')}</div>`;
         return;
       }
 
@@ -153,8 +150,7 @@ function renderCompare(body) {
                 <ul class="list price-list" data-sortable>${rest.map(rowHtml).join('')}</ul></section>`
             : ''
         }
-        <button type="button" class="btn btn-block" data-action="add-product">${t('＋ 在庫を管理しない商品を追加')}</button>
-        <p class="note">${t('在庫には入れず、価格だけ比べたい物（お菓子・外食など）を登録できます。')}</p>`;
+        <p class="note">${t('商品名をタップすると、お店ごとの価格を記録できます。右下の「＋ 商品」は、在庫に入れず価格だけ比べたい物（お菓子・外食など）の登録に使います。')}</p>`;
 
       body.querySelectorAll('[data-sortable]').forEach((list) => makeSortable(list, { onSort: saveProductOrder }));
     }

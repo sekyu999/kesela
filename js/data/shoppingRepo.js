@@ -137,12 +137,17 @@ export async function removeProductFromList(productId) {
   await db.shoppingListItems.where('productId').equals(productId).delete();
 }
 
-/** 数量・単位・カテゴリを変更する */
+/** 数量・単位・カテゴリ・結びつける商品を変更する */
 export async function updateItem(id, changes) {
   const next = { updatedAt: nowIso() };
   if ('quantity' in changes) next.quantity = Math.min(999, Math.max(1, Math.floor(Number(changes.quantity) || 1)));
   if ('unit' in changes) next.unit = String(changes.unit ?? '').trim() || null;
   if ('categoryId' in changes) next.categoryId = changes.categoryId || null;
+  // 手動で足した項目から価格を記録した時に、その商品と結びつける
+  if ('productId' in changes && changes.productId) {
+    next.productId = changes.productId;
+    next.type = 'master';
+  }
   await db.shoppingListItems.update(id, next);
 }
 

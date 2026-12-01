@@ -2,6 +2,7 @@
 // v1.20：1つの店舗に何件でも記録できる。1個（管理単位）あたりの金額とメモを入れる（日付・買った数は入れない）
 import { openSheet } from '../ui/sheet.js';
 import { bindErrorClear, showErrors, formValues } from '../ui/form.js';
+import { bindSuggest } from '../ui/suggest.js';
 import { toast } from '../ui/toast.js';
 import { listProducts, getProduct, createProduct, ValidationError } from '../data/productRepo.js';
 import { listCategories } from '../data/categoryRepo.js';
@@ -16,7 +17,8 @@ import { t } from '../lib/i18n.js';
 /**
  * 価格の記録シート。
  * recordId があればその1件を直す。なければ新しく足す（同じ店舗に何件でも足せる）
- * @param {{ productId?: string, storeId?: string, recordId?: string }} [preset]
+ * @param {{ productId?: string, storeId?: string, recordId?: string, productName?: string,
+ *           onSaved?: (record: object) => void }} [preset]
  */
 export async function openPriceSheet(preset = {}) {
   const [products, stores, categories, editing, allRecords] = await Promise.all([
@@ -46,16 +48,25 @@ export async function openPriceSheet(preset = {}) {
           product
             ? `<input id="f-productName" class="input" value="${esc(product.name)}" disabled>
                <input type="hidden" name="productId" value="${product.id}">`
-            : `<input id="f-productName" name="productName" class="input" list="price-product-names" autocomplete="off"
+            : `<input id="f-productName" name="productName" class="input" autocomplete="off" value="${esc(preset.productName ?? '')}"
                       placeholder="${t('選ぶか、新しい名前を入れる')}" enterkeyhint="next">
-               <datalist id="price-product-names">
-                 ${products.map((p) => `<option value="${esc(p.name)}"></option>`).join('')}
-               </datalist>
                <p class="note">${t('登録のない名前を入れると、在庫を管理しない商品として作ります。')}</p>`
         }
         <p class="field-error" data-error-for="productName"></p>
         <p class="field-error" data-error-for="productId"></p>
       </div>
+
+      ${
+        product
+          ? ''
+          : `<div class="field" data-new-cat hidden>
+               <label for="f-newCategoryId">${t('カテゴリ')}</label>
+               <select id="f-newCategoryId" name="newCategoryId" class="select">
+                 ${categories.map((c) => `<option value="${c.id}">${esc(t(c.name))}</option>`).join('')}
+               </select>
+               <p class="note">${t('新しく作る商品の売り場（カテゴリ）です。')}</p>
+             </div>`
+      }
 
       <div class="field">
         <label for="f-storeId">${t('店舗')}</label>
@@ -88,10 +99,7 @@ export async function openPriceSheet(preset = {}) {
       <div class="field">
         <label for="f-priceMemo">${t('メモ')} <span class="optional">${t('任意')}</span></label>
         <input id="f-priceMemo" name="memo" class="input" autocomplete="off" maxlength="40"
-               list="price-memos" placeholder="${t('例：200gの方・特売')}" enterkeyhint="done">
-        <datalist id="price-memos">
-          ${memoSuggestions.map((m) => `<option value="${esc(m)}"></option>`).join('')}
-        </datalist>
+               placeholder="${t('例：200gの方・特売')}" enterkeyhint="done">
         <p class="note">${t('同じお店で複数の価格を分けて記録したい時に使います。')}</p>
         <p class="field-error" data-error-for="memo"></p>
       </div>
@@ -112,6 +120,11 @@ export async function openPriceSheet(preset = {}) {
   const contentUnit = form.elements.namedItem('packageContentUnit');
   const priceLabel = form.querySelector('#price-label');
   const memoInput = form.elements.namedItem('memo');
+  const nameInput = form.elements.namedItem('productName');
+  const newCatBox = form.querySelector('[data-new-cat]');
+  // 候補は入力欄の下に出す（キーボードの上ではなく、画面の中に最大3件）
+  bindSuggest(memoInput, () => memoSuggestions);
+  if (nameInput) bindSuggest(nameInput, () => products.map((p) => p.name));
 
   // その店舗の記録があれば入れる。なければ内容量だけ商品マスタから
   /** 入れた名前に合う商品（無ければ null） */
@@ -140,10 +153,23 @@ export async function openPriceSheet(preset = {}) {
       contentUnit.value = p?.packageContentUnit ?? 'g';
     }
   }
+  /** 入れた名前が未登録なら、カテゴリの欄を出す（新しく商品を作るため） */
+  function syncNewCat() {
+    if (!newCatBox || !nameInput) return;
+    const name = nameInput.value.trim();
+    newCatBox.hidden = !name || !!findByName(name);
+  }
+  form.addEventListener('input', (e) => {
+    if (e.target.name === 'productName') syncNewCat();
+  });
   form.addEventListener('change', (e) => {
-    if (e.target.name === 'productName') fill();
+    if (e.target.name === 'productName') {
+      fill();
+      syncNewCat();
+    }
   });
   fill();
+  syncNewCat();
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -161,7 +187,7 @@ export async function openPriceSheet(preset = {}) {
         else {
           const made = await createProduct({
             name,
-            categoryId: categories[0]?.id ?? '',
+            categoryId: form.elements.namedItem('newCategoryId')?.value || categories[0]?.id || '',
             inventoryUnit: t('個'),
             currentStock: 0,
             targetStock: 0,
@@ -171,9 +197,10 @@ export async function openPriceSheet(preset = {}) {
           toast(t('「{name}」を在庫を管理しない商品として追加しました', { name }));
         }
       }
-      await savePrice(values, editing?.id ?? null);
+      const record = await savePrice(values, editing?.id ?? null);
       sheet.close();
       toast(t(editing ? '保存しました' : '価格を記録しました'));
+      preset.onSaved?.(record);
     } catch (err) {
       if (err instanceof ValidationError) showErrors(form, err.errors);
       else {

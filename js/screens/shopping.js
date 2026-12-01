@@ -213,6 +213,14 @@ function openItemSheet(item, state) {
         isTemp ? categorySelect(state.categories, item.categoryId) : ''
       }
       ${item.productId ? '<div class="stack" data-prices style="margin-top:18px"></div>' : ''}
+      ${
+        isTemp
+          ? `<div class="field" style="margin-top:18px">
+               <button type="button" class="btn btn-block" data-add-price>${t('＋ 価格を記録')}</button>
+               <p class="note">${t('記録すると、在庫を管理しない商品として登録され、次からはここで価格を見られます。')}</p>
+             </div>`
+          : ''
+      }
       <div class="form-actions">
         <button type="submit" class="btn btn-primary btn-block">${t('保存')}</button>
         <button type="button" class="btn-danger-text" data-remove>${t('今回は買わない（リストから削除）')}</button>
@@ -225,6 +233,16 @@ function openItemSheet(item, state) {
   // 商品に紐づく項目なら、お店ごとの価格をその場で見て直せるようにする
   const priceBox = form.querySelector('[data-prices]');
   if (priceBox) stopPrices = mountProductPrices(priceBox, item.productId, { addClass: 'btn btn-block' });
+
+  // 手動で足した項目（商品マスタにない物）からも価格を記録できるようにする
+  form.querySelector('[data-add-price]')?.addEventListener('click', () => {
+    sheet.close();
+    openPriceSheet({
+      productName: item.name,
+      storeId: state.storeId ?? undefined,
+      onSaved: (record) => updateItem(item.id, { productId: record.productId }),
+    });
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

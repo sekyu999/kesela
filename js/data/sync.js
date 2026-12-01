@@ -4,7 +4,7 @@ import { db, SYNC, LOCAL_DB_NAME, DATA_TABLES, SCHEMA_VERSION, defaultCategoryRo
 import { META } from './metaRepo.js';
 
 /** 同期しない時のデータベースから引き継ぐ設定（端末ごとの物は引き継がない） */
-const CARRY_META = [META.profile, META.note, META.lastBackupAt, META.selectedStoreId, META.savingsGoal, META.fixedGeneratedMonth];
+const CARRY_META = [META.profile, META.note, META.lastBackupAt, META.selectedStoreId, META.savingsGoal, META.reserve, META.reserveUses, META.fixedGeneratedMonth];
 
 /**
  * ログインした後、最初に1回呼ぶ。クラウドの最新を取り込んでから：

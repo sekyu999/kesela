@@ -1,7 +1,15 @@
 // 固定費（有効判定・日付の丸め・毎月の自動計上・二重計上の防止）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isActiveIn, dateInMonth, fixedRowId, monthsToGenerate, rowsToCreate, validateFixedCostInput } from '../js/domain/fixedCost.js';
+import {
+  isActiveIn,
+  dateInMonth,
+  fixedRowId,
+  monthsToGenerate,
+  futureMonths,
+  rowsToCreate,
+  validateFixedCostInput,
+} from '../js/domain/fixedCost.js';
 
 const rent = { id: 'a', type: 'expense', name: '家賃', amount: 80000, categoryId: 'c1', dayOfMonth: 27, startMonth: '2026-01', endMonth: null };
 
@@ -127,4 +135,9 @@ test('割り切れない時は四捨五入した整数の円にする', async ()
   const { monthlyAmount } = await import('../js/domain/fixedCost.js');
   assert.equal(monthlyAmount({ amount: 10001, everyMonths: 2 }), 5001);
   assert.equal(monthlyAmount({ amount: 10000, everyMonths: 3 }), 3333);
+});
+
+test('先の月の分もあらかじめ作る', () => {
+  assert.deepEqual(futureMonths('2026-11', 3), ['2026-12', '2027-01', '2027-02']);
+  assert.equal(futureMonths('2026-11').length, 12);
 });

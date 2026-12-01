@@ -1,7 +1,7 @@
 // 固定費の読み書きと、毎月の自動計上
 import { db } from './db.js';
 import { newId, nowIso } from '../lib/util.js';
-import { validateFixedCostInput, rowsToCreate, monthsToGenerate, fixedRowId } from '../domain/fixedCost.js';
+import { validateFixedCostInput, rowsToCreate, monthsToGenerate, futureMonths, fixedRowId } from '../domain/fixedCost.js';
 import { monthRange } from '../domain/kakeibo.js';
 import { thisMonth } from '../domain/plans.js';
 import { getMeta, setMeta, META } from './metaRepo.js';
@@ -24,9 +24,21 @@ export async function saveFixedCost(id, raw) {
   const old = id ? await db.fixedCosts.get(id) : null;
   const row = { id: id ?? newId(), ...r.value, createdAt: old?.createdAt ?? now, updatedAt: now };
   await db.fixedCosts.put(row);
-  // 足した・直したらその場で今月の記録に入れる（月初を待たずに「使っていいお金」に反映される）
+  // 先の月の分は作り直す（過ぎた月と今月は事実として残す）
+  await clearFutureRows(row.id);
+  // 足した・直したらその場で今月と先の月の記録に入れる（月初を待たずに「使っていいお金」に反映される）
   await generateFixedRows();
   return row;
+}
+
+/** その固定費から作った、来月より先の記録を消す（金額や間隔を直した時に作り直すため） */
+async function clearFutureRows(fixedCostId, month = thisMonth()) {
+  const after = monthRange(month).to;
+  await db.transactions
+    .where('fixedCostId')
+    .equals(fixedCostId)
+    .filter((r) => String(r.date ?? '') > after)
+    .delete();
 }
 
 /**
@@ -51,9 +63,18 @@ export async function countGeneratedRows(fixedCostId) {
  * @param {boolean} alsoRows すでに記録された分も消すか（残す＝実際に払った事実として残る）
  */
 export async function deleteFixedCost(id, alsoRows) {
+  const after = monthRange(thisMonth()).to;
   await db.transaction('rw', db.fixedCosts, db.transactions, async () => {
     if (alsoRows) await db.transactions.where('fixedCostId').equals(id).delete();
-    else await db.transactions.where('fixedCostId').equals(id).modify({ fixedCostId: null, source: 'manual' });
+    else {
+      // 先の月の分はまだ起きていないので消す。過ぎた月と今月は事実として残す
+      await db.transactions
+        .where('fixedCostId')
+        .equals(id)
+        .filter((r) => String(r.date ?? '') > after)
+        .delete();
+      await db.transactions.where('fixedCostId').equals(id).modify({ fixedCostId: null, source: 'manual' });
+    }
     await db.fixedCosts.delete(id);
   });
 }
@@ -69,15 +90,15 @@ export async function applyToMonth(fixedCostId, month) {
 }
 
 /**
- * 前に作った月の次から今月までの固定費を記録に起こす。
+ * 前に作った月の次から今月まで、さらに先の12か月分の固定費を記録に起こす。
  * 同じ固定費・同じ月の ID は必ず同じなので、何度呼んでも、別の端末と同時に動いても増えない。
  * @returns {Promise<number>} 作った件数
  */
 export async function generateFixedRows() {
   const now = thisMonth();
   const last = await getMeta(META.fixedGeneratedMonth);
-  // 今月は毎回見る（固定費を足した直後にも入るように）。過ぎた月は前に作った月の次から
-  const months = [...new Set([...monthsToGenerate(last, now), now])].sort();
+  // 今月と先の月は毎回見る（固定費を足した直後にも入るように）。過ぎた月は前に作った月の次から
+  const months = [...new Set([...monthsToGenerate(last, now), now, ...futureMonths(now)])].sort();
 
   const fixedCosts = await db.fixedCosts.toArray();
   let made = 0;

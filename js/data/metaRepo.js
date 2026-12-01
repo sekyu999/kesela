@@ -17,5 +17,7 @@ export const META = {
   profile: 'profile', // 栄養の目標に使う { sex, age, activity, menstruation }
   note: 'note', // 目標メモ { text, updatedAt }
   savingsGoal: 'savingsGoal', // 家計簿：今月ためたい額（円）
+  reserve: 'reserve', // 家計簿：予備費の設定 { months, amount, startMonth }
+  reserveUses: 'reserveUses', // 家計簿：月ごとに予備費から回した額 { 'YYYY-MM': 円 }
   fixedGeneratedMonth: 'fixedGeneratedMonth', // 家計簿：固定費を記録に起こした最後の月（YYYY-MM）
 };

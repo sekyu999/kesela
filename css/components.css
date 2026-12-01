@@ -1034,6 +1034,30 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .kb-free-note { font-size: var(--fz-sub); color: var(--text-sub); }
 .kb-notice { margin-top: 12px; }
 
+/* 予備費 */
+.kb-reserve { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.kb-reserve .kb-free-head strong { font-size: calc(18px * var(--fs)); }
+.kb-reserve .kb-per { margin-left: 2px; font-size: var(--fz-sub); color: var(--text-sub); font-weight: 500; }
+.kb-reserve-btns { display: flex; gap: 8px; margin-top: 8px; }
+.kb-reserve-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+
+/* 入力欄の下に出す候補（最大3件） */
+.suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.suggest[hidden] { display: none; }
+.suggest-item {
+  min-height: 32px;
+  max-width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fz-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* 円グラフ（ドーナツ）。名前は輪の上に出す */
 .kb-donut-wrap { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 10px; }
 .kb-donut { align-self: center; width: 180px; height: 180px; }
@@ -1141,7 +1165,9 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .quick-form .chip-grid { gap: 5px; margin-top: 10px; }
 .quick-form .chip-cat { min-height: 32px; padding: 0 9px; font-size: calc(14px * var(--fs)); }
 .quick-form .quick-date { flex: none; width: 10.5em; }
-.quick-form .quick-row { align-items: center; gap: 6px; margin-top: 8px; }
+.quick-form .quick-row { flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+/* 候補は行の中ではなく、欄の下いっぱいに出す */
+.row > .suggest { flex-basis: 100%; margin-top: 0; }
 .quick-form .quick-row .input { min-height: 40px; }
 .quick-form .btn-small { min-height: 40px; }
 .quick-form .quick-save { min-height: 48px; margin-top: 12px; }

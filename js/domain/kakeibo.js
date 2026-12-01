@@ -77,12 +77,16 @@ export function sumAmount(list) {
  * @param {Array} transactions その月の取引
  * @param {{ savingsGoal?: number }} opts
  */
-export function summarize(transactions, { savingsGoal = 0 } = {}) {
+export function summarize(transactions, { savingsGoal = 0, reserveAdd = 0, reserveUse = 0 } = {}) {
   const income = sumAmount(transactions.filter((t) => t.type === 'income'));
   const expense = sumAmount(transactions.filter((t) => t.type === 'expense'));
   const fixed = sumAmount(transactions.filter((t) => t.type === 'expense' && t.source === 'fixed'));
   const savings = income - expense;
   const goal = Math.max(0, Math.round(Number(savingsGoal) || 0));
+  const add = Math.max(0, Math.round(Number(reserveAdd) || 0));
+  const use = Math.max(0, Math.round(Number(reserveUse) || 0));
+  // 貯金目標も予備費も無い時は「使えるお金」を出さない（貯金額とまったく同じ数字になるため）
+  const planned = goal > 0 || add > 0 || use > 0;
   return {
     income,
     expense,
@@ -90,8 +94,9 @@ export function summarize(transactions, { savingsGoal = 0 } = {}) {
     variable: expense - fixed,
     savings,
     savingsGoal: goal,
-    // 貯金目標がない時は「使えるお金」を出さない（貯金額とまったく同じ数字になるため）
-    free: goal > 0 ? income - expense - goal : null,
+    reserveAdd: add,
+    reserveUse: use,
+    free: planned ? income - expense - goal - add + use : null,
     toGoal: goal > 0 ? goal - savings : null,
     hasIncome: transactions.some((t) => t.type === 'income'),
     count: transactions.length,
@@ -220,6 +225,88 @@ export function validateTransactionInput(raw) {
       source: raw.source === 'fixed' ? 'fixed' : 'manual',
     },
   };
+}
+
+// ===================== 予備費 =====================
+//
+// 「xか月でy円ためておき、出費が多すぎる月はそこから回す」ための積み立て。
+// 貯金目標と同じく、毎月の「自由に使えるお金」から積立額を先に引く。
+// 回した額（uses）はその月の「自由に使えるお金」に足し戻す。
+//   保存の形： reserve      = { months: 4, amount: 100000, startMonth: '2026-12' }
+//             reserveUses  = { '2026-12': 30000 }
+
+/** 予備費の設定を整える（おかしい値は null） */
+export function normalizeReserve(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const months = Math.floor(Number(raw.months));
+  const amount = Math.round(Number(raw.amount));
+  if (!Number.isFinite(months) || months < 1 || months > 60) return null;
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) return null;
+  const startMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(raw.startMonth ?? '')) ? String(raw.startMonth) : null;
+  return { months, amount, startMonth };
+}
+
+/** 毎月積む額（4か月で10万円なら 25,000円） */
+export function monthlyReserve(reserve) {
+  const r = normalizeReserve(reserve);
+  return r ? Math.round(r.amount / r.months) : 0;
+}
+
+/**
+ * その月までの予備費の動き。始めた月から1か月ずつ積み、回した分を引く。
+ * ためた額が目標に届いたらそれ以上は積まない（回した後はまた積む）。
+ * @param {object|null} reserve 設定
+ * @param {Record<string, number>} uses 月ごとに回した額
+ * @param {string} month YYYY-MM
+ * @returns {{target:number, monthly:number, add:number, use:number, before:number, balance:number, full:boolean}|null}
+ */
+export function reserveState(reserve, uses, month) {
+  const r = normalizeReserve(reserve);
+  if (!r) return null;
+  const monthly = monthlyReserve(r);
+  const start = r.startMonth && r.startMonth <= month ? r.startMonth : month;
+  const used = uses && typeof uses === 'object' ? uses : {};
+  let balance = 0;
+  let add = 0;
+  let use = 0;
+  let before = 0;
+  for (const m of lastMonths(month, monthsBetween(start, month) + 1)) {
+    before = balance;
+    add = Math.max(0, Math.min(monthly, r.amount - balance));
+    balance += add;
+    use = Math.min(balance, Math.max(0, Math.round(Number(used[m]) || 0)));
+    balance -= use;
+  }
+  return { target: r.amount, monthly, add, use, before, balance, full: balance >= r.amount };
+}
+
+/** その月に回した額を入れ直した、新しい保存の形を作る */
+export function withReserveUse(uses, month, amount) {
+  const base = uses && typeof uses === 'object' ? { ...uses } : {};
+  if (!amount) delete base[month];
+  else base[month] = amount;
+  return base;
+}
+
+/**
+ * 予備費の設定の検証
+ * @returns {{ ok:true, value:object } | { ok:false, errors:Record<string,string> }}
+ */
+export function validateReserveInput(raw) {
+  const errors = {};
+  const months = Math.floor(Number(raw.months));
+  if (!Number.isFinite(months) || months < 1 || months > 60) errors.months = '1〜60か月で入力してください';
+
+  const amountText = String(raw.amount ?? '').replace(/[,円\s]/g, ''); // i18n-ignore
+  const amount = amountText === '' ? NaN : Number(amountText);
+  if (amountText === '') errors.amount = '金額を入力してください';
+  else if (!Number.isInteger(amount) || amount <= 0 || amount > 100000000) errors.amount = '1円以上の整数で入力してください';
+
+  const startMonth = String(raw.startMonth ?? '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(startMonth)) errors.startMonth = '月を選んでください';
+
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, value: { months, amount, startMonth } };
 }
 
 /** 金額の入力の検証（空欄は「設定しない」＝ null）。貯金目標で使う */

@@ -11,6 +11,19 @@ import { monthsBetween } from './kakeibo.js';
 export const MAX_MONTHS = 24;
 
 /**
+ * 先の月の分も、あらかじめ記録に入れておく月数。
+ * 先の月を見た時に固定費が入っていないと「使えるお金」が多く見えるため（docs/KAKEIBO-PLAN.md 4章）
+ */
+export const AHEAD_MONTHS = 12;
+
+/** 今月より先の月（今月は含まない） */
+export function futureMonths(now, n = AHEAD_MONTHS) {
+  const out = [];
+  for (let i = 1; i <= n; i++) out.push(addMonths(now, i));
+  return out;
+}
+
+/**
  * 支払いの間隔（何か月ごとか）。水道代のように隔月の物に使う。
  * 「いつから」の月を基準に、その間隔で来る月だけ記録に入る。
  */

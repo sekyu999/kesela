@@ -66,7 +66,29 @@ function show() {
   window.scrollTo(0, 0);
 }
 
+/**
+ * 入力中の全角スペースを半角スペースにする。
+ * 商品名やメモの検索・並び替えで、見た目が同じなのに一致しない、ということを防ぐ。
+ */
+function normalizeSpaces() {
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    const tag = el?.tagName;
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA') return;
+    if (tag === 'INPUT' && ['date', 'month', 'number', 'checkbox', 'radio', 'range'].includes(el.type)) return;
+    if (!el.value?.includes('\u3000')) return;
+    const pos = el.selectionStart;
+    el.value = el.value.replaceAll('\u3000', ' ');
+    try {
+      el.setSelectionRange(pos, pos);
+    } catch {
+      /* 位置を戻せない種類の入力欄もある */
+    }
+  });
+}
+
 async function start() {
+  normalizeSpaces();
   // index.html に書いた文字（下のタブなど）を今の言語にする
   translateStatic();
   document.querySelector('.tabbar')?.setAttribute('aria-label', t('メイン'));

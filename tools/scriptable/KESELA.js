@@ -95,6 +95,43 @@ const addMonths = (ym, n) => {
 };
 const sum = (list) => list.reduce((s, x) => s + (Number(x.amount) || 0), 0);
 
+/**
+ * 貯金目標を決める。
+ * 保存の形は月ごとの { default: 50000, '2026-12': 80000 }（昔は数値ひとつ）。
+ * 月ごとの形になった後も読めるようにしておく（数値として読むと NaN になり「未設定」と出てしまう）
+ */
+function pickGoal(value, month) {
+  if (value == null) return 0;
+  const v = typeof value === 'object' ? (value[month] ?? value.default) : value;
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
+
+/**
+ * 予備費（xか月でy円ためる）。アプリの js/domain/kakeibo.js と同じ計算。
+ * 始めた月から1か月ずつ積み、その月に回した額を引く
+ */
+function reserveNow(setting, uses, month) {
+  const months = Math.floor(Number(setting?.months));
+  const amount = Math.round(Number(setting?.amount));
+  const off = { on: false, add: 0, use: 0, balance: 0, target: 0 };
+  if (!Number.isFinite(months) || months < 1 || !Number.isFinite(amount) || amount <= 0) return off;
+  const monthly = Math.round(amount / months);
+  const used = uses && typeof uses === 'object' ? uses : {};
+  let m = setting.startMonth && setting.startMonth <= month ? setting.startMonth : month;
+  let balance = 0;
+  let add = 0;
+  let use = 0;
+  for (let i = 0; i < 600 && m <= month; i++) {
+    add = Math.max(0, Math.min(monthly, amount - balance));
+    balance += add;
+    use = Math.min(balance, Math.max(0, Math.round(Number(used[m]) || 0)));
+    balance -= use;
+    m = addMonths(m, 1);
+  }
+  return { on: true, add, use, balance, target: amount };
+}
+
 async function loadMoney(key) {
   const auth = { Authorization: `Bearer ${await token(key)}` };
   const [transactions, budgets, plans, fixedCosts, meta] = await Promise.all(
@@ -111,7 +148,11 @@ async function loadMoney(key) {
   const rowsNow = inMonth(month);
   const income = sum(rowsNow.filter((t) => t.type === 'income'));
   const expense = sum(rowsNow.filter((t) => t.type === 'expense'));
-  const goal = Number(meta.find((m) => m.key === 'savingsGoal')?.value) || 0;
+  const metaOf = (key) => meta.find((m) => m.key === key)?.value;
+  const goal = pickGoal(metaOf('savingsGoal'), month);
+  const reserve = reserveNow(metaOf('reserve'), metaOf('reserveUses'), month);
+  // 貯金目標か予備費があれば「余り」を出す
+  const planned = goal > 0 || reserve.add > 0 || reserve.use > 0;
 
   // 月全体の予算（その月 → 毎月の既定の順）
   const pick = (ym) => budgets.find((b) => (b.month ?? null) === ym && (b.categoryId ?? null) === null);
@@ -152,7 +193,8 @@ async function loadMoney(key) {
     expense,
     savings: income - expense,
     goal,
-    free: goal > 0 ? income - expense - goal : null,
+    reserve,
+    free: planned ? income - expense - goal - reserve.add + reserve.use : null,
     budget,
     budgetLeft: budget == null ? null : budget - expense,
     hasIncome: rowsNow.some((t) => t.type === 'income'),
@@ -305,7 +347,7 @@ function buildWidget(data, family, note) {
   const head = w.addStack();
   head.centerAlignContent();
   const title = head.addText(todayText());
-  title.font = Font.boldSystemFont(family === 'small' ? 12 : 13);
+  title.font = Font.boldSystemFont(family === 'small' ? 17 : 19);
   title.textColor = ACCENT;
   head.addSpacer();
   const left = head.addText(`あと${data.daysLeft}日`);
@@ -345,6 +387,10 @@ function buildWidget(data, family, note) {
     addStat(stats, '支出', yen(data.expense), 14);
     stats.addSpacer();
     addStat(stats, '貯金', yen(data.savings), 14);
+    if (data.reserve?.on) {
+      stats.addSpacer();
+      addStat(stats, '予備費', yen(data.reserve.balance), 14);
+    }
     if (data.goals.length) {
       w.addSpacer(10);
       const h = w.addText('目標');
@@ -417,6 +463,7 @@ if (config.runsInWidget) {
       ? String(error.message ?? error)
       : `${data.month}\n収入 ${yen(data.income)}\n支出 ${yen(data.expense)}\n貯金 ${yen(data.savings)}\n` +
         `余り ${data.free === null ? '（貯金目標が未設定）' : yen(data.free)}` +
+        (data.reserve?.on ? `\n予備費 ${yen(data.reserve.balance)} / ${yen(data.reserve.target)}` : '') +
         (data.pending ? `\n※ 固定費 ${data.pending}件が未反映（アプリを開くと入ります）` : '');
     a.addAction('OK');
     await a.presentAlert();

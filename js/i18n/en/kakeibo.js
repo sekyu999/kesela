@@ -225,4 +225,40 @@ export default {
   '{month}の支出 {amount}': '{month} spending {amount}',
   '記録のある月の平均 {amount}': 'Average of months with records {amount}',
   '{n}件': '{n}',
+  // 予備費
+  予備費: 'Reserve',
+  予備費を設定: 'Set up a reserve',
+  予備費の設定: 'Reserve settings',
+  '出費が多すぎる月に回せるお金を、決めた月数でためておけます。': 'Build up money over a set number of months to draw on in expensive months.',
+  '予備費 {balance}（目標 {target}）': 'Reserve {balance} (target {target})',
+  '今月の積立 {add}': 'Put aside this month {add}',
+  '・この月に回した額 {use}': ' · drawn this month {use}',
+  この月に回す: 'Draw on it this month',
+  '決めた月数でためておくお金。出費が多すぎる月は、ここから回して「自由に使えるお金」を増やせます。':
+    'Money built up over a set number of months. In an expensive month you can draw on it to free up spending.',
+  ためる月数: 'Months to build it up',
+  か月: 'months',
+  ためる金額: 'Amount to build up',
+  '例：100000': 'e.g. 100000',
+  予備費をやめる: 'Stop the reserve',
+  '毎月 {amount} ずつ積み立てます': 'Puts aside {amount} each month',
+  '月数と金額を入れると、毎月の積立額が出ます': 'Enter the months and the amount to see how much is put aside each month',
+  '予備費の設定をやめますか？': 'Stop using the reserve?',
+  予備費をやめました: 'Stopped the reserve',
+  予備費から回す: 'Draw on the reserve',
+  '出費が多すぎる月は、ためた予備費からこの月に回せます。回した分だけ「自由に使えるお金」が増えます。':
+    'In an expensive month you can draw on the reserve. What you draw is added to what you are free to spend.',
+  ためた額: 'Built up',
+  この月に回した額: 'Drawn this month',
+  '例：30000': 'e.g. 30000',
+  ためた額より多くは回せません: 'You cannot draw more than you have built up',
+  '1〜60か月で入力してください': 'Enter a number of months from 1 to 60',
+  // 商品・価格
+  '新しく作る商品の売り場（カテゴリ）です。': 'The aisle (category) for the new item.',
+  '「在庫」タブで商品を登録するか、右下の「＋ 商品」で在庫を管理しない商品を追加すると、ここで価格を比べられます。':
+    'Add items on the Stock tab, or add an item without stock tracking with "+ Item" at the bottom right, to compare prices here.',
+  '商品名をタップすると、お店ごとの価格を記録できます。右下の「＋ 商品」は、在庫に入れず価格だけ比べたい物（お菓子・外食など）の登録に使います。':
+    'Tap an item name to log its price by store. "+ Item" at the bottom right adds something you only want to compare prices for (snacks, eating out).',
+  '記録すると、在庫を管理しない商品として登録され、次からはここで価格を見られます。':
+    'Logging a price adds it as an item without stock tracking, so its prices show here next time.',
 };

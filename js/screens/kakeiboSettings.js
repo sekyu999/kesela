@@ -13,7 +13,17 @@ import {
 } from '../data/expenseCategoryRepo.js';
 import { listFixedCosts, getFixedCost, saveFixedCost, deleteFixedCost, countGeneratedRows, applyToMonth } from '../data/fixedCostRepo.js';
 import { getMeta, setMeta, META } from '../data/metaRepo.js';
-import { validateYenOrEmpty, rawSavingsGoal, withSavingsGoal, PALETTE_SIZE } from '../domain/kakeibo.js';
+import {
+  validateYenOrEmpty,
+  rawSavingsGoal,
+  withSavingsGoal,
+  validateReserveInput,
+  normalizeReserve,
+  reserveState,
+  withReserveUse,
+  monthlyReserve,
+  PALETTE_SIZE,
+} from '../domain/kakeibo.js';
 import { averageAmount, SAMPLE_MONTHS, CYCLES, cycleOf, cycleLabel, spreadOf, spreadLabel, monthlyAmount } from '../domain/fixedCost.js';
 import { thisMonth } from '../domain/plans.js';
 import { ValidationError } from '../data/productRepo.js';
@@ -73,6 +83,133 @@ export async function openSavingsGoalSheet(month = thisMonth()) {
   }
 
   await render();
+  return sheet;
+}
+
+/** 予備費の設定シート（xか月でy円。出費が多い月はここから回す） */
+export async function openReserveSheet(month = thisMonth()) {
+  const current = normalizeReserve(await getMeta(META.reserve));
+  const v = current ?? { months: 4, amount: '', startMonth: month };
+  const sheet = openSheet({
+    title: t('予備費'),
+    body: `
+      <form novalidate>
+        <p class="sheet-lead">${t('決めた月数でためておくお金。出費が多すぎる月は、ここから回して「自由に使えるお金」を増やせます。')}</p>
+        <div class="field">
+          <label for="f-rmonths">${t('ためる月数')}</label>
+          <div class="row">
+            <input id="f-rmonths" name="months" class="input grow" inputmode="numeric" value="${esc(String(v.months))}" autocomplete="off">
+            <span class="unit-suffix">${t('か月')}</span>
+          </div>
+          <p class="field-error" data-error-for="months"></p>
+        </div>
+        <div class="field">
+          <label for="f-ramount">${t('ためる金額')}</label>
+          <div class="row">
+            <input id="f-ramount" name="amount" class="input grow" inputmode="numeric" value="${esc(String(v.amount ?? ''))}"
+                   placeholder="${esc(t('例：100000'))}" autocomplete="off">
+            <span class="unit-suffix">${t('円')}</span>
+          </div>
+          <p class="field-error" data-error-for="amount"></p>
+        </div>
+        <div class="field">
+          <label for="f-rstart-year">${t('いつから')}</label>
+          <div class="row month-pick">
+            <select id="f-rstart-year" name="startYear" class="select" aria-label="${t('年')}">${yearOptions(v.startMonth ?? month)}</select>
+            <select name="startMon" class="select" aria-label="${t('月')}">${monthOptions(v.startMonth ?? month)}</select>
+          </div>
+          <p class="field-error" data-error-for="startMonth"></p>
+        </div>
+        <p class="note" data-each></p>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary btn-block">${t('保存')}</button>
+          ${current ? `<button type="button" class="btn-danger-text" data-del>${t('予備費をやめる')}</button>` : ''}
+        </div>
+      </form>`,
+  });
+
+  const form = sheet.el.querySelector('form');
+  bindErrorClear(form);
+  const each = form.querySelector('[data-each]');
+  const paint = () => {
+    const amount = Number(String(form.elements.namedItem('amount').value).replace(/[,\s]/g, '')); // i18n-ignore
+    const months = Number(form.elements.namedItem('months').value);
+    each.textContent =
+      amount > 0 && months > 0
+        ? t('毎月 {amount} ずつ積み立てます', { amount: money(monthlyReserve({ months, amount })) })
+        : t('月数と金額を入れると、毎月の積立額が出ます');
+  };
+  form.addEventListener('input', paint);
+  paint();
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const g = (n) => form.elements.namedItem(n).value;
+    const r = validateReserveInput({ months: g('months'), amount: g('amount'), startMonth: `${g('startYear')}-${g('startMon')}` });
+    if (!r.ok) {
+      showErrors(form, r.errors);
+      return;
+    }
+    await setMeta(META.reserve, r.value);
+    sheet.close();
+    toast(t('保存しました'));
+  });
+
+  form.querySelector('[data-del]')?.addEventListener('click', async () => {
+    if (!window.confirm(t('予備費の設定をやめますか？'))) return;
+    await setMeta(META.reserve, null);
+    sheet.close();
+    toast(t('予備費をやめました'));
+  });
+
+  return sheet;
+}
+
+/** その月に予備費から回す額を決めるシート */
+export async function openReserveUseSheet(month = thisMonth()) {
+  const [reserve, uses] = await Promise.all([getMeta(META.reserve), getMeta(META.reserveUses)]);
+  const st = reserveState(reserve, uses, month);
+  if (!st) return openReserveSheet(month);
+  const sheet = openSheet({
+    title: t('予備費から回す'),
+    body: `
+      <form novalidate>
+        <p class="sheet-lead">${t('出費が多すぎる月は、ためた予備費からこの月に回せます。回した分だけ「自由に使えるお金」が増えます。')}</p>
+        <ul class="kb-stats">
+          <li><span>${t('ためた額')}</span><strong>${money(st.balance + st.use)}</strong></li>
+          <li><span>${t('この月に回した額')}</span><strong>${money(st.use)}</strong></li>
+        </ul>
+        <div class="field">
+          <div class="row">
+            <input name="use" class="input grow" inputmode="numeric" value="${st.use || ''}"
+                   placeholder="${esc(t('例：30000'))}" autocomplete="off">
+            <span class="unit-suffix">${t('円')}</span>
+          </div>
+          <p class="field-error" data-error-for="use"></p>
+        </div>
+        <div class="form-actions"><button type="submit" class="btn btn-primary btn-block">${t('保存')}</button></div>
+      </form>`,
+  });
+
+  const form = sheet.el.querySelector('form');
+  bindErrorClear(form);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = validateYenOrEmpty(form.elements.namedItem('use').value);
+    if (!r.ok) {
+      showErrors(form, { use: r.error });
+      return;
+    }
+    const max = st.balance + st.use;
+    if ((r.value ?? 0) > max) {
+      showErrors(form, { use: 'ためた額より多くは回せません' });
+      return;
+    }
+    await setMeta(META.reserveUses, withReserveUse(await getMeta(META.reserveUses), month, r.value ?? 0));
+    sheet.close();
+    toast(t('保存しました'));
+  });
+
   return sheet;
 }
 
