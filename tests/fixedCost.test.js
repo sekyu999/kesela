@@ -137,7 +137,9 @@ test('割り切れない時は四捨五入した整数の円にする', async ()
   assert.equal(monthlyAmount({ amount: 10000, everyMonths: 3 }), 3333);
 });
 
-test('先の月の分もあらかじめ作る', () => {
-  assert.deepEqual(futureMonths('2026-11', 3), ['2026-12', '2027-01', '2027-02']);
-  assert.equal(futureMonths('2026-11').length, 12);
+test('先の月の分もあらかじめ作る（開いた月まで伸ばせる）', () => {
+  assert.deepEqual(futureMonths('2026-11'), ['2026-12', '2027-01', '2027-02']);
+  assert.deepEqual(futureMonths('2026-11', '2027-04'), ['2026-12', '2027-01', '2027-02', '2027-03', '2027-04']);
+  // 過ぎた月を渡しても、既定の先読み分は作る
+  assert.equal(futureMonths('2026-11', '2026-05').length, 3);
 });

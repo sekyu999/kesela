@@ -7,7 +7,7 @@
 import { watch } from '../ui/live.js';
 import { openSheet } from '../ui/sheet.js';
 import { toast } from '../ui/toast.js';
-import { listByMonth, listBetween } from '../data/transactionRepo.js';
+import { listByMonth, listBetween, listReserveRows } from '../data/transactionRepo.js';
 import { listExpenseCategories } from '../data/expenseCategoryRepo.js';
 import { listFixedCosts, generateFixedRows } from '../data/fixedCostRepo.js';
 import { getMeta, META } from '../data/metaRepo.js';
@@ -16,7 +16,7 @@ import { thisMonth, addMonths } from '../domain/plans.js';
 import { weekDays, weekStart } from '../ui/weekStart.js';
 import * as budget from './budget.js';
 import { openTransactionSheet, quickFormHtml, bindQuickForm } from './kakeiboSheet.js';
-import { openSavingsGoalSheet, openCategoryList, openFixedCostList, openReserveSheet, openReserveUseSheet } from './kakeiboSettings.js';
+import { openSavingsGoalSheet, openCategoryList, openFixedCostList, openReserveSheet } from './kakeiboSettings.js';
 import { todayLocal, esc } from '../lib/util.js';
 import { t, money, monthText, dateShort } from '../lib/i18n.js';
 
@@ -105,6 +105,8 @@ function bindMonthNav(el, onChange) {
     const btn = e.target.closest('[data-move]');
     if (!btn) return;
     viewMonth = btn.dataset.move === 'now' ? thisMonth() : addMonths(viewMonth, Number(btn.dataset.move));
+    // 先の月を開いた時は、その月の固定費もその場で記録に起こす
+    if (viewMonth > thisMonth()) generateFixedRows(viewMonth).catch((e) => console.error(e));
     onChange();
   });
 }
@@ -167,29 +169,27 @@ function mountMonth(el) {
     }
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
+    if (btn.dataset.action === 'edit') openTransactionSheet(btn.dataset.id);
     if (btn.dataset.action === 'goal') openSavingsGoalSheet(viewMonth);
     if (btn.dataset.action === 'fixed') openFixedCostList(viewMonth);
     if (btn.dataset.action === 'reserve') openReserveSheet(viewMonth);
-    if (btn.dataset.action === 'reserve-use') openReserveUseSheet(viewMonth);
   });
 
   function render() {
     if (!state) return;
-    const { rows, categories, fixedCosts, savingsGoal, reserve, reserveUses } = state;
+    const { rows, categories, fixedCosts, savingsGoal, reserve, reserveRows } = state;
     navEl.innerHTML = monthNavHtml(viewMonth);
-    const rs = reserveState(reserve, reserveUses, viewMonth);
-    const s = summarize(rows, {
-      savingsGoal: resolveSavingsGoal(savingsGoal, viewMonth),
-      reserveAdd: rs?.add ?? 0,
-      reserveUse: rs?.use ?? 0,
-    });
+    const rs = reserveState(reserve, reserveRows, viewMonth);
+    const s = summarize(rows, { savingsGoal: resolveSavingsGoal(savingsGoal, viewMonth), reserveAdd: rs?.add ?? 0 });
+    // 円グラフ・内訳は、予備費から出した分を外した「ふだんの支出」で見る
+    const normalRows = rows.filter((r) => !r.reserve);
     // 左＝変動費だけ（何に使ったかが分かる）、右＝固定費も入れた全体
     const varCats = byCategory(
-      rows.filter((r) => !r.fixedCostId),
+      normalRows.filter((r) => !r.fixedCostId),
       categories,
       fixedCosts
     );
-    const allCats = byCategory(rows, categories, fixedCosts);
+    const allCats = byCategory(normalRows, categories, fixedCosts);
     state.allCats = allCats;
 
     bodyEl.innerHTML = `
@@ -205,7 +205,7 @@ function mountMonth(el) {
             </li>
           </ul>
           ${freeHtml(s)}
-          ${reserveHtml(rs)}
+          ${reserveHtml(rs, rows)}
         </section>
         ${allCats.length ? donutsHtml(varCats, allCats, s) : ''}
         ${yearHtml(state.yearRows)}
@@ -224,7 +224,7 @@ function mountMonth(el) {
           fixedCosts: await listFixedCosts(),
           savingsGoal: await getMeta(META.savingsGoal),
           reserve: await getMeta(META.reserve),
-          reserveUses: await getMeta(META.reserveUses),
+          reserveRows: await listReserveRows(),
           yearRows: monthlyTotals(await listBetween(months[0], viewMonth), months),
         };
       },
@@ -258,24 +258,41 @@ function freeHtml(s) {
   </div>`;
 }
 
-/** 予備費：ためた額と今月の積立。未設定なら設定への案内だけ出す */
-function reserveHtml(rs) {
+/**
+ * 予備費：ふだんの家計とは別に使ってよいお金の残り。
+ * 未設定なら設定への案内だけ出す
+ */
+function reserveHtml(rs, rows) {
   if (!rs) {
     return `<p class="kb-free-note kb-reserve-empty">
       <button type="button" class="btn btn-small" data-action="reserve">${t('予備費を設定')}</button>
-      ${t('出費が多すぎる月に回せるお金を、決めた月数でためておけます。')}</p>`;
+      ${t('ふだんの家計とは別に使ってよいお金を決められます。')}</p>`;
   }
-  return `<div class="kb-reserve">
+  const used = rows.filter((r) => r.reserve && r.type === 'expense');
+  return `<div class="kb-reserve ${rs.over ? 'is-over' : ''}">
     <div class="kb-free-head">
-      <span>${t('予備費')}</span>
+      <span>${t('予備費の残り')}</span>
       <strong>${money(rs.balance)}<small class="kb-per">${t('/{target}', { target: money(rs.target) })}</small></strong>
     </div>
-    <div class="kb-bar" role="img" aria-label="${esc(t('予備費 {balance}（目標 {target}）', { balance: money(rs.balance), target: money(rs.target) }))}">
-      <span class="kb-bar-goal" style="width:${Math.min(100, (rs.balance / Math.max(rs.target, 1)) * 100)}%"></span>
+    <div class="kb-bar" role="img" aria-label="${esc(t('予備費の残り {balance}（枠 {target}）', { balance: money(rs.balance), target: money(rs.target) }))}">
+      <span class="kb-bar-goal" style="width:${Math.max(0, Math.min(100, (rs.balance / Math.max(rs.target, 1)) * 100))}%"></span>
     </div>
-    <p class="note">${t('今月の積立 {add}', { add: money(rs.add) })}${rs.use ? t('・この月に回した額 {use}', { use: money(rs.use) }) : ''}</p>
+    <p class="note">${t('今月増える枠 {add}', { add: money(rs.add) })}${rs.spent ? t('・この月に使った額 {spent}', { spent: money(rs.spent) }) : ''}</p>
+    ${
+      used.length
+        ? `<ul class="list compact-list">${used
+            .map(
+              (r) => `<li class="kb-row">
+                <button type="button" class="row-button" data-action="edit" data-id="${r.id}">
+                  <span class="grow kb-name">${r.memo ? esc(r.memo) : `<span class="kb-memo">${t('予備費')}</span>`}</span>
+                  <span class="kb-amount">${money(r.amount)}</span>
+                </button>
+              </li>`
+            )
+            .join('')}</ul>`
+        : ''
+    }
     <div class="row kb-reserve-btns">
-      <button type="button" class="btn btn-small" data-action="reserve-use">${t('この月に回す')}</button>
       <button type="button" class="btn btn-small" data-action="reserve">${t('予備費の設定')}</button>
     </div>
   </div>`;
@@ -556,7 +573,9 @@ function dayRowHtml(r, catById, fxById) {
   return `<li class="kb-row ${r.type === 'income' ? 'is-income' : ''}">
     <button type="button" class="row-button" data-action="edit" data-id="${r.id}">
       <span class="kb-dot" style="background:var(--swatch-${(src?.colorIndex ?? 0) + 1})" aria-hidden="true"></span>
-      <span class="grow kb-name">${r.memo ? esc(r.memo) : `<span class="kb-memo">${esc(name)}</span>`}<span class="visually-hidden">${esc(name)}</span></span>
+      <span class="grow kb-name">${r.memo ? esc(r.memo) : `<span class="kb-memo">${esc(name)}</span>`}${
+        r.reserve ? `<span class="badge badge-muted">${t('予備費')}</span>` : ''
+      }<span class="visually-hidden">${esc(name)}</span></span>
       <span class="kb-amount">${r.type === 'income' ? '+' : ''}${money(r.amount)}</span>
     </button>
   </li>`;

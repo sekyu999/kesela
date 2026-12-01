@@ -1,4 +1,4 @@
-// KESELA 今月のお金のウィジェット（iPhone の Scriptable アプリ用）
+// KESELA-Money 今月のお金のウィジェット（iPhone の Scriptable アプリ用）
 //
 // 使い方は docs/DESIGN.md。v1.15 で買い物リストから「今月のお金と目標」に差し替えた。
 // ・Dexie Cloud（同期のデータ）から今月の収入・支出・貯金・使えるお金と、目標（予定）を読む。書き換えはしない
@@ -108,38 +108,45 @@ function pickGoal(value, month) {
 }
 
 /**
- * 予備費（xか月でy円ためる）。アプリの js/domain/kakeibo.js と同じ計算。
- * 始めた月から1か月ずつ積み、その月に回した額を引く
+ * 予備費（xか月にy円まで使ってよい枠）。アプリの js/domain/kakeibo.js と同じ計算。
+ * 毎月 y÷x ずつ枠が増え（上限 y）、「予備費から出す」を付けた支出を引く
  */
-function reserveNow(setting, uses, month) {
+function reserveNow(setting, transactions, month) {
   const months = Math.floor(Number(setting?.months));
   const amount = Math.round(Number(setting?.amount));
-  const off = { on: false, add: 0, use: 0, balance: 0, target: 0 };
+  const off = { on: false, add: 0, spent: 0, balance: 0, target: 0 };
   if (!Number.isFinite(months) || months < 1 || !Number.isFinite(amount) || amount <= 0) return off;
   const monthly = Math.round(amount / months);
-  const used = uses && typeof uses === 'object' ? uses : {};
-  let m = setting.startMonth && setting.startMonth <= month ? setting.startMonth : month;
+  const start = setting.startMonth && setting.startMonth <= month ? setting.startMonth : month;
+  const perMonth = new Map();
+  for (const t of transactions) {
+    if (!t.reserve || t.type !== 'expense') continue;
+    const m = String(t.date ?? '').slice(0, 7);
+    if (m < start || m > month) continue;
+    perMonth.set(m, (perMonth.get(m) ?? 0) + (Number(t.amount) || 0));
+  }
   let balance = 0;
   let add = 0;
-  let use = 0;
+  let spent = 0;
+  let m = start;
   for (let i = 0; i < 600 && m <= month; i++) {
     add = Math.max(0, Math.min(monthly, amount - balance));
-    balance += add;
-    use = Math.min(balance, Math.max(0, Math.round(Number(used[m]) || 0)));
-    balance -= use;
+    spent = perMonth.get(m) ?? 0;
+    balance += add - spent;
     m = addMonths(m, 1);
   }
-  return { on: true, add, use, balance, target: amount };
+  return { on: true, add, spent, balance, target: amount };
 }
 
 async function loadMoney(key) {
   const auth = { Authorization: `Bearer ${await token(key)}` };
-  const [transactions, budgets, plans, fixedCosts, meta] = await Promise.all(
-    ['transactions', 'budgets', 'plans', 'fixedCosts', 'meta'].map((t) => request(`/all/${t}`, { headers: auth }).then(rows))
+  const [transactions, plans, fixedCosts, meta] = await Promise.all(
+    ['transactions', 'plans', 'fixedCosts', 'meta'].map((t) => request(`/all/${t}`, { headers: auth }).then(rows))
   );
 
   const month = thisMonth();
-  const inMonth = (ym) => transactions.filter((t) => String(t.date ?? '').slice(0, 7) === ym);
+  // 予備費から出した支出は、ふだんの支出・貯金額には入れない
+  const inMonth = (ym) => transactions.filter((t) => String(t.date ?? '').slice(0, 7) === ym && !t.reserve);
   const savingsOf = (ym) => {
     const r = inMonth(ym);
     return sum(r.filter((x) => x.type === 'income')) - sum(r.filter((x) => x.type === 'expense'));
@@ -150,13 +157,11 @@ async function loadMoney(key) {
   const expense = sum(rowsNow.filter((t) => t.type === 'expense'));
   const metaOf = (key) => meta.find((m) => m.key === key)?.value;
   const goal = pickGoal(metaOf('savingsGoal'), month);
-  const reserve = reserveNow(metaOf('reserve'), metaOf('reserveUses'), month);
+  const reserve = reserveNow(metaOf('reserve'), transactions, month);
   // 貯金目標か予備費があれば「余り」を出す
-  const planned = goal > 0 || reserve.add > 0 || reserve.use > 0;
-
-  // 月全体の予算（その月 → 毎月の既定の順）
-  const pick = (ym) => budgets.find((b) => (b.month ?? null) === ym && (b.categoryId ?? null) === null);
-  const budget = (pick(month) ?? pick(null))?.amount ?? null;
+  const planned = goal > 0 || reserve.add > 0;
+  // 収入 − 支出 − 予備費に回す分 ＝ 貯金額
+  const savings = income - expense - reserve.add;
 
   // 固定費がまだ今月の記録に入っていないか（アプリを開くと入る）
   const active = fixedCosts.filter((f) => (!f.startMonth || f.startMonth <= month) && (!f.endMonth || f.endMonth >= month));
@@ -191,12 +196,10 @@ async function loadMoney(key) {
     daysLeft: Math.max(0, daysInMonth - day + 1), // 今日を含めてあと何日
     income,
     expense,
-    savings: income - expense,
+    savings,
     goal,
     reserve,
-    free: planned ? income - expense - goal - reserve.add + reserve.use : null,
-    budget,
-    budgetLeft: budget == null ? null : budget - expense,
+    free: planned ? savings - goal : null,
     hasIncome: rowsNow.some((t) => t.type === 'income'),
     pending,
     goals,
@@ -350,9 +353,6 @@ function buildWidget(data, family, note) {
   title.font = Font.boldSystemFont(family === 'small' ? 17 : 19);
   title.textColor = ACCENT;
   head.addSpacer();
-  const left = head.addText(`あと${data.daysLeft}日`);
-  left.font = Font.systemFont(family === 'small' ? 11 : 12);
-  left.textColor = SUB;
   w.addSpacer(4);
   // 今月がどこまで来たかも、お金と同じように帯で出す
   addBar(w, (data.day - 1) / data.daysInMonth, barWidth, 4, SUB);
@@ -365,9 +365,23 @@ function buildWidget(data, family, note) {
   big.textColor = sp.value !== null && sp.value < 0 ? new Color('#b4382c') : TEXT;
   big.lineLimit = 1;
   big.minimumScaleFactor = 0.5;
-  const cap = w.addText(sp.value === null ? 'アプリで設定するとここに出ます' : sp.label);
-  cap.font = Font.systemFont(family === 'small' ? 10 : 11);
+  // 「余り」の下に「あと◯日」と「予備費 ◯◯円」を同じ形で並べる
+  const capRow = w.addStack();
+  capRow.centerAlignContent();
+  const capSize = family === 'small' ? 10 : 11;
+  const cap = capRow.addText(sp.value === null ? 'アプリで設定するとここに出ます' : `${sp.label}・あと${data.daysLeft}日`);
+  cap.font = Font.systemFont(capSize);
   cap.textColor = SUB;
+  cap.lineLimit = 1;
+  cap.minimumScaleFactor = 0.6;
+  if (data.reserve?.on) {
+    capRow.addSpacer();
+    const res = capRow.addText(`予備費 ${yen(data.reserve.balance)}`);
+    res.font = Font.systemFont(capSize);
+    res.textColor = data.reserve.balance < 0 ? new Color('#b4382c') : SUB;
+    res.lineLimit = 1;
+    res.minimumScaleFactor = 0.6;
+  }
 
   w.addSpacer(6);
   addPaceBar(w, data, barWidth, 8);
@@ -387,10 +401,6 @@ function buildWidget(data, family, note) {
     addStat(stats, '支出', yen(data.expense), 14);
     stats.addSpacer();
     addStat(stats, '貯金', yen(data.savings), 14);
-    if (data.reserve?.on) {
-      stats.addSpacer();
-      addStat(stats, '予備費', yen(data.reserve.balance), 14);
-    }
     if (data.goals.length) {
       w.addSpacer(10);
       const h = w.addText('目標');
@@ -446,7 +456,7 @@ if (config.runsInWidget) {
   // Scriptable のアプリの中で開いた時：設定とプレビュー
   if (!savedKey()) await askKey();
   const menu = new Alert();
-  menu.title = 'KESELA ウィジェット（今月のお金）';
+  menu.title = 'KESELA-Money（今月のお金）';
   ['プレビュー（小）', 'プレビュー（中）', 'プレビュー（大）', '読み込みを確認', '接続設定をやり直す'].forEach((x) => menu.addAction(x));
   menu.addCancelAction('閉じる');
   const pick = await menu.presentSheet();
@@ -463,7 +473,7 @@ if (config.runsInWidget) {
       ? String(error.message ?? error)
       : `${data.month}\n収入 ${yen(data.income)}\n支出 ${yen(data.expense)}\n貯金 ${yen(data.savings)}\n` +
         `余り ${data.free === null ? '（貯金目標が未設定）' : yen(data.free)}` +
-        (data.reserve?.on ? `\n予備費 ${yen(data.reserve.balance)} / ${yen(data.reserve.target)}` : '') +
+        (data.reserve?.on ? `\n予備費の残り ${yen(data.reserve.balance)} / ${yen(data.reserve.target)}` : '') +
         (data.pending ? `\n※ 固定費 ${data.pending}件が未反映（アプリを開くと入ります）` : '');
     a.addAction('OK');
     await a.presentAlert();

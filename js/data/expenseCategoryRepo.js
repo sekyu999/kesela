@@ -72,14 +72,13 @@ export function countTransactionsInCategory(id) {
   return db.transactions.where('categoryId').equals(id).count();
 }
 
-/** 削除する。使っている記録・固定費・予算があれば削除できない */
+/** 削除する。使っている記録・固定費があれば削除できない */
 export async function deleteExpenseCategory(id) {
-  await db.transaction('rw', db.expenseCategories, db.transactions, db.fixedCosts, db.budgets, async () => {
+  await db.transaction('rw', db.expenseCategories, db.transactions, db.fixedCosts, async () => {
     const n = await db.transactions.where('categoryId').equals(id).count();
     if (n) throw new ValidationError({ name: `このカテゴリの記録が${n}件あるため削除できません` }); // i18n-ignore（画面で作り直す）
     const f = await db.fixedCosts.where('categoryId').equals(id).count();
     if (f) throw new ValidationError({ name: `このカテゴリの固定費が${f}件あるため削除できません` }); // i18n-ignore（画面で作り直す）
-    await db.budgets.filter((b) => b.categoryId === id).delete();
     await db.expenseCategories.delete(id);
   });
 }

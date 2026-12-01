@@ -1039,6 +1039,8 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .kb-reserve .kb-free-head strong { font-size: calc(18px * var(--fs)); }
 .kb-reserve .kb-per { margin-left: 2px; font-size: var(--fz-sub); color: var(--text-sub); font-weight: 500; }
 .kb-reserve-btns { display: flex; gap: 8px; margin-top: 8px; }
+.kb-reserve.is-over .kb-free-head strong { color: var(--danger); }
+.kb-reserve-check { margin-top: 10px; }
 .kb-reserve-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 
 /* 入力欄の下に出す候補（最大3件） */

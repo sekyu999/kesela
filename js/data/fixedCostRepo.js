@@ -90,34 +90,42 @@ export async function applyToMonth(fixedCostId, month) {
 }
 
 /**
- * 前に作った月の次から今月まで、さらに先の12か月分の固定費を記録に起こす。
+ * 固定費を記録に起こす（過ぎた月の作り残し・今月・少し先の月）。
  * 同じ固定費・同じ月の ID は必ず同じなので、何度呼んでも、別の端末と同時に動いても増えない。
+ * 読み書きはまとめて1回ずつにしてある（毎回アプリを開くたびに走るため）。
+ * @param {string|null} untilMonth この月まで作る（先の月を開いた時に渡す）
  * @returns {Promise<number>} 作った件数
  */
-export async function generateFixedRows() {
+export async function generateFixedRows(untilMonth = null) {
   const now = thisMonth();
+  const fixedCosts = await db.fixedCosts.toArray();
+  if (!fixedCosts.length) {
+    await setMeta(META.fixedGeneratedMonth, now);
+    return 0;
+  }
   const last = await getMeta(META.fixedGeneratedMonth);
   // 今月と先の月は毎回見る（固定費を足した直後にも入るように）。過ぎた月は前に作った月の次から
-  const months = [...new Set([...monthsToGenerate(last, now), now, ...futureMonths(now)])].sort();
+  const months = [...new Set([...monthsToGenerate(last, now), now, ...futureMonths(now, untilMonth)])].sort();
+  const createdAt = nowIso();
 
-  const fixedCosts = await db.fixedCosts.toArray();
-  let made = 0;
-  if (fixedCosts.length) {
-    const createdAt = nowIso();
-    for (const month of months) {
-      const { from, to } = monthRange(month);
-      await db.transaction('rw', db.transactions, async () => {
-        const existing = await db.transactions.where('date').between(from, to, true, true).toArray();
-        const rows = rowsToCreate(fixedCosts, existing, month, createdAt);
-        if (!rows.length) return;
-        // 同じ ID がすでにあれば作らない（別の端末が先に作っていた場合）
-        const ids = await db.transactions.bulkGet(rows.map((r) => r.id));
-        const fresh = rows.filter((_, i) => !ids[i]);
-        if (fresh.length) await db.transactions.bulkAdd(fresh);
-        made += fresh.length;
-      });
-    }
-  }
+  const made = await db.transaction('rw', db.transactions, async () => {
+    // 全部の月をまとめて1回だけ読む
+    const existing = await db.transactions
+      .where('date')
+      .between(monthRange(months[0]).from, monthRange(months[months.length - 1]).to, true, true)
+      .toArray();
+    const byMonth = new Map(months.map((m) => [m, []]));
+    for (const r of existing) byMonth.get(String(r.date).slice(0, 7))?.push(r);
+
+    const rows = months.flatMap((m) => rowsToCreate(fixedCosts, byMonth.get(m) ?? [], m, createdAt));
+    if (!rows.length) return 0;
+    // 同じ ID がすでにあれば作らない（別の端末が先に作っていた場合）
+    const found = await db.transactions.bulkGet(rows.map((r) => r.id));
+    const fresh = rows.filter((_, i) => !found[i]);
+    if (fresh.length) await db.transactions.bulkAdd(fresh);
+    return fresh.length;
+  });
+
   await setMeta(META.fixedGeneratedMonth, now);
   return made;
 }

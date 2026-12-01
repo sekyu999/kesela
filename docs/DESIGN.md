@@ -808,7 +808,7 @@ meta：`profile` { sex, age, activity, menstruation }。バックアップの `s
 
 Web アプリ（PWA）ではウィジェットを作れないため、無料アプリ **Scriptable** のウィジェットで、同期のデータ（Dexie Cloud）から買い物リストを表示する。アプリ本体とは別のスクリプトで、版上げの対象外。
 
-- スクリプト：`tools/scriptable/KESELA.js`。iCloud Drive の「Scriptable」フォルダに置くと iPhone の Scriptable に出る
+- スクリプト：`tools/scriptable/KESELA-Money.js`。iCloud Drive の「Scriptable」フォルダに置くと iPhone の Scriptable に出る
 - 読み方：Dexie Cloud の REST API。`/token`（client_credentials、scopes は ACCESS_DB・GLOBAL_READ の読むだけ）→ `/all/shoppingListItems`・`/all/products`・`/all/categories`
 - 接続用の鍵（dexie-cloud.key の clientId・clientSecret）は、Scriptable で初めて開いた時に貼り付けて **iPhone のキーチェーン**に保存。スクリプトのファイルには書かない。通行証（1時間）もキーチェーンに保存して使い回す
 - 並び：カテゴリの初期の並び順 → 商品の並び順 → 名前（お店ごとの売り場順は使わない）
@@ -874,7 +874,7 @@ Web アプリ（PWA）ではウィジェットを作れないため、無料ア�
 - `icons/favicon.svg`（ブックマークバー・タブ用）と `favicon-32.png`・`favicon-16.png` を追加し、`index.html` に `<link rel="icon">` を足した
 - `tools/appFiles.mjs` が `icons/*.svg` も拾うようにした
 
-### ウィジェット（`tools/scriptable/KESELA.js`）
+### ウィジェット（`tools/scriptable/KESELA-Money.js`）
 
 - 買い物リストから**今月のお金**に差し替え。小＝支出と使えるお金、中＝支出／貯金／使えるお金＋帯、大＝＋目標3件（届きそう／あと◯◯円）、ロック画面＝使えるお金
 - 固定費がまだ今月の記録に入っていない時は「アプリを開いて更新」と小さく出す（固定費の計上はアプリ側で行うため）
@@ -1155,7 +1155,7 @@ iPhone のホーム画面を暗くすると、アプリアイコンの濃い紺�
 
 ### v1.21.0（2026-12-01）
 
-- **ウィジェットの「貯金目標が未設定」を直した**（`tools/scriptable/KESELA.js`）
+- **ウィジェットの「貯金目標が未設定」を直した**（`tools/scriptable/KESELA-Money.js`）
   - 貯金目標は v1.18 から月ごとの形（`{ default: 円, '2026-12': 円 }`）で保存しているのに、
     ウィジェットは数値ひとつとして読んでいたため、先の月の目標を入れた時点で `NaN` → 0 になっていた
   - `pickGoal(value, month)` を足し、月ごとの形・昔の数値ひとつの形のどちらも読む
@@ -1163,11 +1163,23 @@ iPhone のホーム画面を暗くすると、アプリアイコンの濃い紺�
   - `futureMonths(now, 12)`（`js/domain/fixedCost.js`）を足し、`generateFixedRows()` が今月＋先の12か月分を作る
   - 固定費を直した時は、**先の月の分だけ作り直す**（`clearFutureRows()`）。過ぎた月と今月は事実として残す
   - 固定費を削除して記録を残す場合も、先の月の分は消す（まだ起きていないため）
-- **予備費**（`reserve` / `reserveUses`）を足した。「xか月でy円ためて、出費が多すぎる月はそこから回す」
-  - `normalizeReserve()` / `monthlyReserve()` / `reserveState()` / `withReserveUse()`（`js/domain/kakeibo.js`）
-  - 毎月 `y ÷ x` を積み、ためた額が目標に届いたらそれ以上は積まない。回した後はまた積む
-  - **今月自由に使えるお金 = 収入 − 支出 − 貯金目標 − 今月の積立 + この月に回した額**
-  - 今月タブのカードに残高・積立・「この月に回す」「予備費の設定」を出す。ウィジェットも同じ式で計算する
+- **予備費**（`reserve`）を足した。「xか月にy円まで、ふだんの家計とは**別に使ってよい**お金」
+  - `normalizeReserve()` / `monthlyReserve()` / `reserveState(reserve, rows, month)`（`js/domain/kakeibo.js`）
+  - 毎月 `y ÷ x` ずつ枠が増える（上限 y）。記録に **`reserve` の印**を付けると、その支出は枠から引かれる
+  - 印の付いた支出は**支出・貯金額・自由に使えるお金・円グラフ・年間グラフに入らない**。残りは別枠で出す
+  - **収入 = 支出 + 予備費に回す分（今月増える枠） + 貯金額**／**自由に使えるお金 = 貯金額 − 貯金目標**
+  - 入力は「予備費から出す」のチェック（予備費を設定している時だけ出る）。使いすぎると残りはマイナスで出る
+- **ウィジェットを `KESELA-Money.js` に改名**（目標の `KESELA-Goals.js` と揃えた）。中身も整理した
+  - 使わなくなった予算（budgets）の読み込みと計算を削除。読むテーブルは transactions / plans / fixedCosts / meta の4つ
+  - 「余り」の下に「あと◯日」と「予備費 ◯◯円」を同じ大きさ・同じ色で並べる（右上の「あと◯日」は廃止）
+- **予算（budgets）のテーブルを消した。DB 版8・バックアップ版8**
+  - v1.16 で機能をやめてから使っていなかった。`db.version(8).stores({ budgets: null })`、
+    `MIGRATIONS[8]` はバックアップから `budgets` を取り除くだけ。古いバックアップはこれまでどおり読める
+  - バックアップの設定に `reserve` を足し、**月ごとの形の貯金目標が復元されない不具合**も直した
+    （`typeof … === 'number'` の判定で、`{ default: … }` の形が捨てられていた）
+- **固定費の先読みを軽くした**
+  - 先に作るのは **3か月先まで**。それより先は、その月を開いた時に `generateFixedRows(viewMonth)` で作る
+  - 月ごとに読み書きしていたのを、**1回の範囲読み取り＋1回の bulkAdd** にまとめた（毎回の起動で走るため）
 - **買い物リストの手動で足した項目からも価格を記録**できるようにした
   - 項目シートの「＋ 価格を記録」→ 価格シート（名前を入れた状態）。記録すると在庫を管理しない商品として登録し、
     `updateItem(id, { productId })` でその項目と結びつける（次からは項目シートで価格が見られる）

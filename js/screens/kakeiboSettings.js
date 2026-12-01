@@ -13,17 +13,7 @@ import {
 } from '../data/expenseCategoryRepo.js';
 import { listFixedCosts, getFixedCost, saveFixedCost, deleteFixedCost, countGeneratedRows, applyToMonth } from '../data/fixedCostRepo.js';
 import { getMeta, setMeta, META } from '../data/metaRepo.js';
-import {
-  validateYenOrEmpty,
-  rawSavingsGoal,
-  withSavingsGoal,
-  validateReserveInput,
-  normalizeReserve,
-  reserveState,
-  withReserveUse,
-  monthlyReserve,
-  PALETTE_SIZE,
-} from '../domain/kakeibo.js';
+import { validateYenOrEmpty, rawSavingsGoal, withSavingsGoal, validateReserveInput, normalizeReserve, monthlyReserve, PALETTE_SIZE } from '../domain/kakeibo.js';
 import { averageAmount, SAMPLE_MONTHS, CYCLES, cycleOf, cycleLabel, spreadOf, spreadLabel, monthlyAmount } from '../domain/fixedCost.js';
 import { thisMonth } from '../domain/plans.js';
 import { ValidationError } from '../data/productRepo.js';
@@ -94,9 +84,9 @@ export async function openReserveSheet(month = thisMonth()) {
     title: t('予備費'),
     body: `
       <form novalidate>
-        <p class="sheet-lead">${t('決めた月数でためておくお金。出費が多すぎる月は、ここから回して「自由に使えるお金」を増やせます。')}</p>
+        <p class="sheet-lead">${t('ふだんの家計とは別に使ってよいお金。記録に「予備費から出す」を付けると、支出・貯金額・自由に使えるお金には入らず、この枠から引かれます。')}</p>
         <div class="field">
-          <label for="f-rmonths">${t('ためる月数')}</label>
+          <label for="f-rmonths">${t('期間')}</label>
           <div class="row">
             <input id="f-rmonths" name="months" class="input grow" inputmode="numeric" value="${esc(String(v.months))}" autocomplete="off">
             <span class="unit-suffix">${t('か月')}</span>
@@ -104,7 +94,7 @@ export async function openReserveSheet(month = thisMonth()) {
           <p class="field-error" data-error-for="months"></p>
         </div>
         <div class="field">
-          <label for="f-ramount">${t('ためる金額')}</label>
+          <label for="f-ramount">${t('使ってよい金額')}</label>
           <div class="row">
             <input id="f-ramount" name="amount" class="input grow" inputmode="numeric" value="${esc(String(v.amount ?? ''))}"
                    placeholder="${esc(t('例：100000'))}" autocomplete="off">
@@ -136,8 +126,8 @@ export async function openReserveSheet(month = thisMonth()) {
     const months = Number(form.elements.namedItem('months').value);
     each.textContent =
       amount > 0 && months > 0
-        ? t('毎月 {amount} ずつ積み立てます', { amount: money(monthlyReserve({ months, amount })) })
-        : t('月数と金額を入れると、毎月の積立額が出ます');
+        ? t('毎月 {amount} ずつ枠が増えます（たまる上限は {total}）', { amount: money(monthlyReserve({ months, amount })), total: money(amount) })
+        : t('期間と金額を入れると、毎月増える枠が出ます');
   };
   form.addEventListener('input', paint);
   paint();
@@ -160,54 +150,6 @@ export async function openReserveSheet(month = thisMonth()) {
     await setMeta(META.reserve, null);
     sheet.close();
     toast(t('予備費をやめました'));
-  });
-
-  return sheet;
-}
-
-/** その月に予備費から回す額を決めるシート */
-export async function openReserveUseSheet(month = thisMonth()) {
-  const [reserve, uses] = await Promise.all([getMeta(META.reserve), getMeta(META.reserveUses)]);
-  const st = reserveState(reserve, uses, month);
-  if (!st) return openReserveSheet(month);
-  const sheet = openSheet({
-    title: t('予備費から回す'),
-    body: `
-      <form novalidate>
-        <p class="sheet-lead">${t('出費が多すぎる月は、ためた予備費からこの月に回せます。回した分だけ「自由に使えるお金」が増えます。')}</p>
-        <ul class="kb-stats">
-          <li><span>${t('ためた額')}</span><strong>${money(st.balance + st.use)}</strong></li>
-          <li><span>${t('この月に回した額')}</span><strong>${money(st.use)}</strong></li>
-        </ul>
-        <div class="field">
-          <div class="row">
-            <input name="use" class="input grow" inputmode="numeric" value="${st.use || ''}"
-                   placeholder="${esc(t('例：30000'))}" autocomplete="off">
-            <span class="unit-suffix">${t('円')}</span>
-          </div>
-          <p class="field-error" data-error-for="use"></p>
-        </div>
-        <div class="form-actions"><button type="submit" class="btn btn-primary btn-block">${t('保存')}</button></div>
-      </form>`,
-  });
-
-  const form = sheet.el.querySelector('form');
-  bindErrorClear(form);
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const r = validateYenOrEmpty(form.elements.namedItem('use').value);
-    if (!r.ok) {
-      showErrors(form, { use: r.error });
-      return;
-    }
-    const max = st.balance + st.use;
-    if ((r.value ?? 0) > max) {
-      showErrors(form, { use: 'ためた額より多くは回せません' });
-      return;
-    }
-    await setMeta(META.reserveUses, withReserveUse(await getMeta(META.reserveUses), month, r.value ?? 0));
-    sheet.close();
-    toast(t('保存しました'));
   });
 
   return sheet;

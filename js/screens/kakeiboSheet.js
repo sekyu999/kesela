@@ -7,6 +7,8 @@ import { bindSuggest } from '../ui/suggest.js';
 import { toast } from '../ui/toast.js';
 import { calcFieldHtml, bindCalcField } from '../ui/calcPad.js';
 import { listExpenseCategories } from '../data/expenseCategoryRepo.js';
+import { getMeta, META } from '../data/metaRepo.js';
+import { normalizeReserve } from '../domain/kakeibo.js';
 import { getTransaction, saveTransaction, deleteTransaction, restoreTransaction, recentMemos } from '../data/transactionRepo.js';
 import { ValidationError } from '../data/productRepo.js';
 import { todayLocal, esc } from '../lib/util.js';
@@ -18,6 +20,23 @@ function shiftDate(ymd, days) {
   d.setDate(d.getDate() + days);
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/**
+ * 「予備費から出す」のチェック。
+ * 予備費を設定している時だけ出す（出せるかどうかは bindReserveCheck で決める）
+ */
+function reserveCheckHtml() {
+  return `<label class="check-row kb-reserve-check" data-reserve-check hidden>
+    <input type="checkbox" name="reserve" value="1">${t('予備費から出す（支出・貯金額に入れない）')}
+  </label>`;
+}
+
+/** 予備費を設定している時だけチェックを出す */
+async function bindReserveCheck(form) {
+  const box = form.querySelector('[data-reserve-check]');
+  if (!box) return;
+  box.hidden = !normalizeReserve(await getMeta(META.reserve));
 }
 
 /** カテゴリのチップ（色つき） */
@@ -51,6 +70,7 @@ export function quickFormHtml() {
                aria-label="${t('メモ')}" placeholder="${t('メモ（任意）')}">
       </div>
       <p class="field-error" data-error-for="date"></p>
+      ${reserveCheckHtml()}
       <button type="submit" class="btn btn-primary btn-block quick-save">${t('記録する')}</button>
     </form>`;
 }
@@ -72,6 +92,8 @@ export function bindQuickForm(root, categories) {
 
   // メモの候補（過去に書いたメモ）は入力欄の下に出す
   const memoSuggest = bindSuggest(memoInput, () => recentMemos());
+  const reserveInput = form.elements.namedItem('reserve');
+  bindReserveCheck(form).catch((e) => console.error(e));
   dateInput.value = todayLocal();
   // 並べ替えはしない（設定で並べた順のまま出す）。最後にカテゴリを直すボタンを置く
   catsEl.innerHTML =
@@ -98,9 +120,10 @@ export function bindQuickForm(root, categories) {
       await saveTransaction(null, {
         type: 'expense',
         amount: pad.value,
-        categoryId: catInput?.value ?? row?.categoryId ?? null,
+        categoryId: catInput?.value ?? null,
         date: dateInput.value,
         memo: memoInput.value,
+        reserve: reserveInput?.checked,
       });
     } catch (err) {
       if (err instanceof ValidationError) {
@@ -112,6 +135,7 @@ export function bindQuickForm(root, categories) {
     // 金額とメモだけ空にする（カテゴリと日付は続けて使うことが多いので残す）
     pad.reset('');
     memoInput.value = '';
+    if (reserveInput) reserveInput.checked = false;
     toast(t('記録しました'));
     memoSuggest.refresh();
   });
@@ -164,6 +188,7 @@ export async function openTransactionSheet(id = null, defaults = {}) {
           <input id="f-memo" name="memo" class="input" maxlength="200" value="${esc(v.memo ?? '')}" autocomplete="off">
           <p class="field-error" data-error-for="memo"></p>
         </div>
+        ${v.type === 'income' ? '' : reserveCheckHtml()}
         <div class="field">
           <label for="f-date">${t('日付')}</label>
           <div class="row date-row">
@@ -193,6 +218,9 @@ export async function openTransactionSheet(id = null, defaults = {}) {
   // 収入（固定収入から入った記録）はカテゴリを持たない
   const catsEl = form.querySelector('[data-cats]');
   const memoSuggest = bindSuggest(form.elements.namedItem('memo'), () => recentMemos());
+  const reserveInput = form.elements.namedItem('reserve');
+  if (reserveInput) reserveInput.checked = !!row?.reserve;
+  bindReserveCheck(form).catch((e) => console.error(e));
 
   // 並べ替えはしない（設定で並べた順のまま出す）
   if (catsEl) catsEl.innerHTML = chipsHtml(categories.filter((c) => c.type === typeInput.value), catInput?.value ?? '');
@@ -217,6 +245,7 @@ export async function openTransactionSheet(id = null, defaults = {}) {
         categoryId: catInput?.value ?? row?.categoryId ?? null,
         date: dateInput.value,
         memo: form.elements.namedItem('memo').value,
+        reserve: reserveInput?.checked,
       });
     } catch (err) {
       if (err instanceof ValidationError) {

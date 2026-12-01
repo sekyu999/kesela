@@ -15,7 +15,7 @@ import { newId } from '../lib/util.js';
 export const APP_ID = 'kesela';
 /** 以前のアプリ名（この名前のバックアップも読み込める） */
 export const OLD_APP_IDS = ['yuteli'];
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
 
 /**
  * 読み込み失敗の結果。error は日本語の文（テスト・ログ用）、
@@ -92,7 +92,9 @@ const RULES = {
             ? 'categoryId'
             : !isStrOrNull(r.fixedCostId)
               ? 'fixedCostId'
-              : null,
+              : !isBoolOrNone(r.reserve)
+                ? 'reserve'
+                : null,
   fixedCosts: (r) =>
     !isStr(r.name)
       ? 'name'
@@ -115,7 +117,6 @@ const RULES = {
                       : !isMonth(r.endMonth)
                         ? 'endMonth'
                         : null,
-  budgets: (r) => (!isAmount(r.amount) ? 'amount' : !isMonth(r.month) ? 'month' : !isStrOrNull(r.categoryId) ? 'categoryId' : null),
   priceRecords: (r) =>
     !isStr(r.productId)
       ? 'productId'
@@ -178,11 +179,16 @@ const MIGRATIONS = {
   },
   // 版5 → 版6：家計簿を追加。店舗に色、商品に「在庫を管理するか」を足す
   6: (b) => {
-    for (const t of ['expenseCategories', 'transactions', 'fixedCosts', 'budgets']) b.data[t] ??= [];
+    for (const t of ['expenseCategories', 'transactions', 'fixedCosts']) b.data[t] ??= [];
     (b.data.stores ?? []).forEach((s2, i) => {
       s2.colorIndex ??= i % PALETTE_SIZE;
     });
     for (const p of b.data.products ?? []) p.trackStock ??= true;
+    return b;
+  },
+  // 版7 → 版8：使っていない予算（budgets）をやめる
+  8: (b) => {
+    delete b.data.budgets;
     return b;
   },
   // 版6 → 版7：固定費に色と12か月の金額、お店に並び順

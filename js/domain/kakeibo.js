@@ -62,7 +62,8 @@ export function monthlyTotals(transactions, months) {
   const map = new Map(months.map((m) => [m, { month: m, expense: 0, income: 0 }]));
   for (const t of transactions) {
     const g = map.get(monthOf(t.date));
-    if (g && (t.type === 'expense' || t.type === 'income')) g[t.type] += Number(t.amount) || 0;
+    if (!g || t.reserve) continue; // 予備費から出した分は別枠なので入れない
+    if (t.type === 'expense' || t.type === 'income') g[t.type] += Number(t.amount) || 0;
   }
   return months.map((m) => map.get(m));
 }
@@ -77,26 +78,28 @@ export function sumAmount(list) {
  * @param {Array} transactions その月の取引
  * @param {{ savingsGoal?: number }} opts
  */
-export function summarize(transactions, { savingsGoal = 0, reserveAdd = 0, reserveUse = 0 } = {}) {
+export function summarize(transactions, { savingsGoal = 0, reserveAdd = 0 } = {}) {
   const income = sumAmount(transactions.filter((t) => t.type === 'income'));
-  const expense = sumAmount(transactions.filter((t) => t.type === 'expense'));
-  const fixed = sumAmount(transactions.filter((t) => t.type === 'expense' && t.source === 'fixed'));
-  const savings = income - expense;
+  // 予備費から出した支出は、ふだんの支出とは別に数える
+  const normal = transactions.filter((t) => t.type === 'expense' && !t.reserve);
+  const expense = sumAmount(normal);
+  const reserveSpent = sumAmount(transactions.filter((t) => t.type === 'expense' && t.reserve));
+  const fixed = sumAmount(normal.filter((t) => t.source === 'fixed'));
   const goal = Math.max(0, Math.round(Number(savingsGoal) || 0));
   const add = Math.max(0, Math.round(Number(reserveAdd) || 0));
-  const use = Math.max(0, Math.round(Number(reserveUse) || 0));
-  // 貯金目標も予備費も無い時は「使えるお金」を出さない（貯金額とまったく同じ数字になるため）
-  const planned = goal > 0 || add > 0 || use > 0;
+  // 収入 ＝ 支出 ＋ 予備費に回す分 ＋ 貯金額
+  const savings = income - expense - add;
   return {
     income,
     expense,
+    reserveSpent,
     fixed,
     variable: expense - fixed,
     savings,
     savingsGoal: goal,
     reserveAdd: add,
-    reserveUse: use,
-    free: planned ? income - expense - goal - add + use : null,
+    // 貯金目標も予備費も無い時は「使えるお金」を出さない（貯金額とまったく同じ数字になるため）
+    free: goal > 0 || add > 0 ? savings - goal : null,
     toGoal: goal > 0 ? goal - savings : null,
     hasIncome: transactions.some((t) => t.type === 'income'),
     count: transactions.length,
@@ -223,17 +226,19 @@ export function validateTransactionInput(raw) {
       storeId: raw.storeId || null,
       fixedCostId: raw.fixedCostId || null,
       source: raw.source === 'fixed' ? 'fixed' : 'manual',
+      // 予備費から出した支出（ふだんの支出・貯金額とは別に数える）
+      reserve: type === 'expense' && !!raw.reserve && raw.reserve !== 'false',
     },
   };
 }
 
 // ===================== 予備費 =====================
 //
-// 「xか月でy円ためておき、出費が多すぎる月はそこから回す」ための積み立て。
-// 貯金目標と同じく、毎月の「自由に使えるお金」から積立額を先に引く。
-// 回した額（uses）はその月の「自由に使えるお金」に足し戻す。
-//   保存の形： reserve      = { months: 4, amount: 100000, startMonth: '2026-12' }
-//             reserveUses  = { '2026-12': 30000 }
+// 「xか月にy円まで」の、ふだんの家計とは別に使ってよいお金。
+// ・毎月 y÷x ずつ枠が増える（たまる上限は y）
+// ・記録に「予備費から出す」の印（reserve）を付けると、その支出は枠から引かれ、
+//   支出・貯金額・自由に使えるお金には入らない
+//   保存の形： reserve = { months: 4, amount: 100000, startMonth: '2026-12' }
 
 /** 予備費の設定を整える（おかしい値は null） */
 export function normalizeReserve(raw) {
@@ -246,46 +251,40 @@ export function normalizeReserve(raw) {
   return { months, amount, startMonth };
 }
 
-/** 毎月積む額（4か月で10万円なら 25,000円） */
+/** 毎月増える枠（4か月に10万円なら 25,000円） */
 export function monthlyReserve(reserve) {
   const r = normalizeReserve(reserve);
   return r ? Math.round(r.amount / r.months) : 0;
 }
 
 /**
- * その月までの予備費の動き。始めた月から1か月ずつ積み、回した分を引く。
- * ためた額が目標に届いたらそれ以上は積まない（回した後はまた積む）。
+ * その月の時点での予備費の残り。
+ * 始めた月から毎月 monthly ずつ増やし（上限 amount）、予備費から出した支出を引く。
  * @param {object|null} reserve 設定
- * @param {Record<string, number>} uses 月ごとに回した額
+ * @param {Array} reserveRows 予備費から出した記録（date と amount だけ使う。全期間ぶん）
  * @param {string} month YYYY-MM
- * @returns {{target:number, monthly:number, add:number, use:number, before:number, balance:number, full:boolean}|null}
+ * @returns {{target:number, monthly:number, add:number, spent:number, balance:number, over:boolean}|null}
  */
-export function reserveState(reserve, uses, month) {
+export function reserveState(reserve, reserveRows, month) {
   const r = normalizeReserve(reserve);
   if (!r) return null;
   const monthly = monthlyReserve(r);
   const start = r.startMonth && r.startMonth <= month ? r.startMonth : month;
-  const used = uses && typeof uses === 'object' ? uses : {};
+  const perMonth = new Map();
+  for (const t of reserveRows ?? []) {
+    const m = monthOf(t.date);
+    if (m < start || m > month) continue;
+    perMonth.set(m, (perMonth.get(m) ?? 0) + (Number(t.amount) || 0));
+  }
   let balance = 0;
   let add = 0;
-  let use = 0;
-  let before = 0;
+  let spent = 0;
   for (const m of lastMonths(month, monthsBetween(start, month) + 1)) {
-    before = balance;
     add = Math.max(0, Math.min(monthly, r.amount - balance));
-    balance += add;
-    use = Math.min(balance, Math.max(0, Math.round(Number(used[m]) || 0)));
-    balance -= use;
+    spent = perMonth.get(m) ?? 0;
+    balance += add - spent;
   }
-  return { target: r.amount, monthly, add, use, before, balance, full: balance >= r.amount };
-}
-
-/** その月に回した額を入れ直した、新しい保存の形を作る */
-export function withReserveUse(uses, month, amount) {
-  const base = uses && typeof uses === 'object' ? { ...uses } : {};
-  if (!amount) delete base[month];
-  else base[month] = amount;
-  return base;
+  return { target: r.amount, monthly, add, spent, balance, over: balance < 0 };
 }
 
 /**

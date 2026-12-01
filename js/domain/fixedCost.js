@@ -12,14 +12,20 @@ export const MAX_MONTHS = 24;
 
 /**
  * 先の月の分も、あらかじめ記録に入れておく月数。
- * 先の月を見た時に固定費が入っていないと「使えるお金」が多く見えるため（docs/KAKEIBO-PLAN.md 4章）
+ * 先の月を見た時に固定費が入っていないと「使えるお金」が多く見えるため（docs/KAKEIBO-PLAN.md 4章）。
+ * これより先の月は、その月を開いた時に作る（作りすぎると記録が無駄に増えるため）
  */
-export const AHEAD_MONTHS = 12;
+export const AHEAD_MONTHS = 3;
 
-/** 今月より先の月（今月は含まない） */
-export function futureMonths(now, n = AHEAD_MONTHS) {
+/**
+ * 今月より先の、作っておく月（今月は含まない）
+ * @param {string} now 今月
+ * @param {string|null} until この月まで作る（指定が無ければ AHEAD_MONTHS か月先まで）
+ */
+export function futureMonths(now, until = null) {
+  const ahead = Math.max(AHEAD_MONTHS, until ? monthsBetween(now, until) : 0);
   const out = [];
-  for (let i = 1; i <= n; i++) out.push(addMonths(now, i));
+  for (let i = 1; i <= Math.min(ahead, MAX_MONTHS); i++) out.push(addMonths(now, i));
   return out;
 }
 

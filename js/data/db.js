@@ -118,7 +118,7 @@ db.version(6)
     expenseCategories: 'id, type, defaultOrder',
     transactions: 'id, date, categoryId, type, fixedCostId',
     fixedCosts: 'id, categoryId',
-    budgets: 'id', // v1.16 で予算機能をやめたため今は使っていない（前に入れた内容を消さないために残す）
+    budgets: 'id', // v1.16 で予算機能をやめ、版8 で消した
   })
   .upgrade(async (tx) => {
     // 店舗に色を割り当てる（登録順）
@@ -157,6 +157,9 @@ db.version(7)
       if (Object.keys(changes).length) await tx.table('fixedCosts').update(fixed[i].id, changes);
     }
   });
+
+// 版8：使っていない予算（budgets）のテーブルを消す。記録に「予備費から出した印」を足す（既定は印なし）
+db.version(8).stores({ budgets: null });
 
 /** 並び順のない商品に、カテゴリごと名前順の sortOrder を付ける */
 export function withSortOrder(products) {
@@ -205,7 +208,6 @@ export const DATA_TABLES = [
   'expenseCategories',
   'transactions',
   'fixedCosts',
-  'budgets',
 ];
 
 /** 全テーブル名 */

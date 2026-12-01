@@ -15,6 +15,7 @@ export async function createBackupFile() {
     profile: await getMeta(META.profile),
     note: (await getMeta(META.note))?.text ?? '',
     savingsGoal: await getMeta(META.savingsGoal),
+    reserve: await getMeta(META.reserve),
   };
   const json = JSON.stringify(buildBackup(data, nowIso(), settings), null, 2);
   return { json, filename: backupFileName() };
@@ -81,7 +82,9 @@ export async function restoreBackup(backup) {
     if (backup.settings?.profile) await db.meta.put({ key: META.profile, value: backup.settings.profile });
     // 目標メモ（v1.5 より前のバックアップには無いので、その時は今のメモを残す）
     if (typeof backup.settings?.note === 'string') await db.meta.put({ key: META.note, value: { text: backup.settings.note, updatedAt: nowIso() } });
-    if (typeof backup.settings?.savingsGoal === 'number') await db.meta.put({ key: META.savingsGoal, value: backup.settings.savingsGoal });
+    // 貯金目標は数値ひとつ（古い形）と月ごとの形のどちらもそのまま戻す
+    if (backup.settings?.savingsGoal != null) await db.meta.put({ key: META.savingsGoal, value: backup.settings.savingsGoal });
+    if (backup.settings?.reserve != null) await db.meta.put({ key: META.reserve, value: backup.settings.reserve });
     await db.meta.put({ key: 'schemaVersion', value: SCHEMA_VERSION });
   });
 }

@@ -30,6 +30,11 @@ export async function recentMemos(limit = 30) {
   return out;
 }
 
+/** 予備費から出した記録（全期間。残りの計算に使う。件数は多くならない） */
+export function listReserveRows() {
+  return db.transactions.filter((r) => !!r.reserve).toArray();
+}
+
 /** 月の範囲の記録（年間グラフ用） */
 export async function listBetween(fromMonth, toMonth) {
   const from = monthRange(fromMonth).from;

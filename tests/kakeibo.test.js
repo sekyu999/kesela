@@ -13,7 +13,6 @@ import {
   normalizeReserve,
   monthlyReserve,
   reserveState,
-  withReserveUse,
   validateReserveInput,
 } from '../js/domain/kakeibo.js';
 
@@ -144,30 +143,30 @@ test('貯金目標は月ごとに決められる（古い形の数値1つも読�
 // ===================== 予備費 =====================
 
 const RESERVE = { months: 4, amount: 100000, startMonth: '2026-09' };
+const used = (date, amount) => ({ type: 'expense', amount, date, reserve: true });
 
-test('予備費は毎月ならして積み、目標を超えて積まない', () => {
+test('予備費の枠は毎月増え、上限を超えない', () => {
   assert.equal(monthlyReserve(RESERVE), 25000);
-  assert.equal(reserveState(RESERVE, {}, '2026-09').balance, 25000);
-  assert.equal(reserveState(RESERVE, {}, '2026-11').balance, 75000);
-  const full = reserveState(RESERVE, {}, '2026-12');
+  assert.equal(reserveState(RESERVE, [], '2026-09').balance, 25000);
+  assert.equal(reserveState(RESERVE, [], '2026-11').balance, 75000);
+  const full = reserveState(RESERVE, [], '2026-12');
   assert.equal(full.balance, 100000);
-  assert.equal(full.full, true);
-  // たまりきった後は積まない
-  assert.equal(reserveState(RESERVE, {}, '2027-03').balance, 100000);
-  assert.equal(reserveState(RESERVE, {}, '2027-03').add, 0);
+  assert.equal(reserveState(RESERVE, [], '2027-03').balance, 100000);
+  assert.equal(reserveState(RESERVE, [], '2027-03').add, 0);
 });
 
-test('予備費から回した分は残高から引かれ、翌月からまた積む', () => {
-  const uses = { '2026-11': 50000 };
-  assert.equal(reserveState(RESERVE, uses, '2026-11').balance, 25000);
-  assert.equal(reserveState(RESERVE, uses, '2026-11').use, 50000);
-  assert.equal(reserveState(RESERVE, uses, '2026-12').balance, 50000);
-  // ためた額より多くは回せない（残高までに収める）
-  assert.equal(reserveState(RESERVE, { '2026-09': 999999 }, '2026-09').balance, 0);
+test('予備費から出した支出は枠から引かれ、翌月からまた増える', () => {
+  const rows = [used('2026-11-10', 50000)];
+  const nov = reserveState(RESERVE, rows, '2026-11');
+  assert.equal(nov.spent, 50000);
+  assert.equal(nov.balance, 25000);
+  assert.equal(reserveState(RESERVE, rows, '2026-12').balance, 50000);
+  // 枠より多く使えばマイナスになる（使いすぎが分かる）
+  assert.equal(reserveState(RESERVE, [used('2026-09-01', 40000)], '2026-09').over, true);
 });
 
 test('予備費の設定がなければ何も出さない', () => {
-  assert.equal(reserveState(null, {}, '2026-11'), null);
+  assert.equal(reserveState(null, [], '2026-11'), null);
   assert.equal(normalizeReserve({ months: 0, amount: 100 }), null);
   assert.equal(normalizeReserve({ months: 4, amount: -1 }), null);
   assert.deepEqual(validateReserveInput({ months: 4, amount: '100000', startMonth: '2026-12' }).value, {
@@ -177,16 +176,15 @@ test('予備費の設定がなければ何も出さない', () => {
   });
 });
 
-test('自由に使えるお金は、積立を引いて回した分を足す', () => {
-  const rows = [tx('income', 300000), tx('expense', 200000)];
-  const s = summarize(rows, { savingsGoal: 50000, reserveAdd: 25000, reserveUse: 10000 });
-  assert.equal(s.free, 300000 - 200000 - 50000 - 25000 + 10000);
-  // 貯金目標がなくても、予備費があれば出す
+test('予備費から出した支出は、支出・貯金額・使えるお金に入らない', () => {
+  const rows = [tx('income', 300000), tx('expense', 200000), { ...tx('expense', 30000), reserve: true }];
+  const s = summarize(rows, { savingsGoal: 50000, reserveAdd: 25000 });
+  assert.equal(s.expense, 200000);
+  assert.equal(s.reserveSpent, 30000);
+  // 収入 ＝ 支出 ＋ 予備費に回す分 ＋ 貯金額
+  assert.equal(s.savings, 300000 - 200000 - 25000);
+  assert.equal(s.free, s.savings - 50000);
+  // 貯金目標がなくても、予備費があれば使えるお金を出す
   assert.equal(summarize(rows, { reserveAdd: 25000 }).free, 75000);
   assert.equal(summarize(rows).free, null);
-});
-
-test('回した額は月ごとに保存し、0 なら消す', () => {
-  assert.deepEqual(withReserveUse({}, '2026-11', 30000), { '2026-11': 30000 });
-  assert.deepEqual(withReserveUse({ '2026-11': 30000 }, '2026-11', 0), {});
 });

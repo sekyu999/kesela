@@ -229,29 +229,11 @@ export default {
   予備費: 'Reserve',
   予備費を設定: 'Set up a reserve',
   予備費の設定: 'Reserve settings',
-  '出費が多すぎる月に回せるお金を、決めた月数でためておけます。': 'Build up money over a set number of months to draw on in expensive months.',
-  '予備費 {balance}（目標 {target}）': 'Reserve {balance} (target {target})',
-  '今月の積立 {add}': 'Put aside this month {add}',
-  '・この月に回した額 {use}': ' · drawn this month {use}',
-  この月に回す: 'Draw on it this month',
-  '決めた月数でためておくお金。出費が多すぎる月は、ここから回して「自由に使えるお金」を増やせます。':
-    'Money built up over a set number of months. In an expensive month you can draw on it to free up spending.',
-  ためる月数: 'Months to build it up',
   か月: 'months',
-  ためる金額: 'Amount to build up',
   '例：100000': 'e.g. 100000',
   予備費をやめる: 'Stop the reserve',
-  '毎月 {amount} ずつ積み立てます': 'Puts aside {amount} each month',
-  '月数と金額を入れると、毎月の積立額が出ます': 'Enter the months and the amount to see how much is put aside each month',
   '予備費の設定をやめますか？': 'Stop using the reserve?',
   予備費をやめました: 'Stopped the reserve',
-  予備費から回す: 'Draw on the reserve',
-  '出費が多すぎる月は、ためた予備費からこの月に回せます。回した分だけ「自由に使えるお金」が増えます。':
-    'In an expensive month you can draw on the reserve. What you draw is added to what you are free to spend.',
-  ためた額: 'Built up',
-  この月に回した額: 'Drawn this month',
-  '例：30000': 'e.g. 30000',
-  ためた額より多くは回せません: 'You cannot draw more than you have built up',
   '1〜60か月で入力してください': 'Enter a number of months from 1 to 60',
   // 商品・価格
   '新しく作る商品の売り場（カテゴリ）です。': 'The aisle (category) for the new item.',
@@ -261,4 +243,17 @@ export default {
     'Tap an item name to log its price by store. "+ Item" at the bottom right adds something you only want to compare prices for (snacks, eating out).',
   '記録すると、在庫を管理しない商品として登録され、次からはここで価格を見られます。':
     'Logging a price adds it as an item without stock tracking, so its prices show here next time.',
+  // 予備費（xか月にy円まで使ってよい枠）
+  'ふだんの家計とは別に使ってよいお金を決められます。': 'Set aside money you may spend outside the usual budget.',
+  予備費の残り: 'Reserve left',
+  '予備費の残り {balance}（枠 {target}）': 'Reserve left {balance} (of {target})',
+  '今月増える枠 {add}': 'Added this month {add}',
+  '・この月に使った額 {spent}': ' · spent this month {spent}',
+  'ふだんの家計とは別に使ってよいお金。記録に「予備費から出す」を付けると、支出・貯金額・自由に使えるお金には入らず、この枠から引かれます。':
+    'Money you may spend outside the usual budget. A record marked "from the reserve" is taken from this pool instead of counting as spending or savings.',
+  期間: 'Period',
+  使ってよい金額: 'Amount you may spend',
+  '毎月 {amount} ずつ枠が増えます（たまる上限は {total}）': 'The pool grows by {amount} each month, up to {total}',
+  '期間と金額を入れると、毎月増える枠が出ます': 'Enter the period and the amount to see how much the pool grows each month',
+  '予備費から出す（支出・貯金額に入れない）': 'From the reserve (not counted as spending or savings)',
 };
