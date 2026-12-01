@@ -1035,13 +1035,13 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .kb-notice { margin-top: 12px; }
 
 /* 予備費 */
-.kb-reserve { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.kb-reserve .kb-free-head { margin-bottom: 2px; }
 .kb-reserve .kb-free-head strong { font-size: calc(18px * var(--fs)); }
 .kb-reserve .kb-per { margin-left: 2px; font-size: var(--fz-sub); color: var(--text-sub); font-weight: 500; }
 .kb-reserve-btns { display: flex; gap: 8px; margin-top: 8px; }
 .kb-reserve.is-over .kb-free-head strong { color: var(--danger); }
 .kb-reserve-check { margin-top: 10px; }
-.kb-reserve-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.kb-reserve-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 
 /* 入力欄の下に出す候補（最大3件） */
 .suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -1081,7 +1081,12 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 /* 明細の1行 */
 .kb-row .row-button { min-height: 44px; gap: 8px; }
 .kb-date { flex: none; width: 3.4em; font-size: var(--fz-sub); color: var(--text-sub); font-variant-numeric: tabular-nums; }
-.kb-name { display: flex; flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; font-size: var(--fz-row); overflow: hidden; }
+/* 行の中身は縦並びが既定（.row-button .grow）なので、明細の名前だけ横並びに戻す。
+   セレクタの強さを .row-button .grow と同じにしておかないと、バッジが下に落ちる */
+.row-button .kb-name, .kb-name {
+  display: flex; flex-direction: row; align-items: baseline; gap: 6px; min-width: 0;
+  font-size: var(--fz-row); overflow: hidden;
+}
 .kb-name > * { white-space: nowrap; }
 .kb-memo { font-size: var(--fz-sub); color: var(--text-sub); overflow: hidden; text-overflow: ellipsis; }
 .kb-amount { flex: none; font-size: var(--fz-num); font-weight: 700; font-variant-numeric: tabular-nums; }

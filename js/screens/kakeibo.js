@@ -205,9 +205,9 @@ function mountMonth(el) {
             </li>
           </ul>
           ${freeHtml(s)}
-          ${reserveHtml(rs, rows)}
         </section>
         ${allCats.length ? donutsHtml(varCats, allCats, s) : ''}
+        ${reserveHtml(rs, rows)}
         ${yearHtml(state.yearRows)}
         <button type="button" class="btn btn-block" data-action="fixed">${t('固定費・固定収入')}</button>
       </div>`;
@@ -264,12 +264,12 @@ function freeHtml(s) {
  */
 function reserveHtml(rs, rows) {
   if (!rs) {
-    return `<p class="kb-free-note kb-reserve-empty">
+    return `<section class="card"><p class="kb-free-note kb-reserve-empty">
       <button type="button" class="btn btn-small" data-action="reserve">${t('予備費を設定')}</button>
-      ${t('ふだんの家計とは別に使ってよいお金を決められます。')}</p>`;
+      ${t('ふだんの家計とは別に使ってよいお金を決められます。')}</p></section>`;
   }
   const used = rows.filter((r) => r.reserve && r.type === 'expense');
-  return `<div class="kb-reserve ${rs.over ? 'is-over' : ''}">
+  return `<section class="card kb-reserve ${rs.over ? 'is-over' : ''}">
     <div class="kb-free-head">
       <span>${t('予備費')}<button type="button" class="stat-edit" data-action="reserve" aria-label="${esc(t('予備費を編集'))}">${PEN_ICON}</button></span>
       <strong>${money(rs.balance)}<small class="kb-per">${t('/{target}', { target: money(rs.target) })}</small></strong>
@@ -291,7 +291,7 @@ function reserveHtml(rs, rows) {
             .join('')}</ul>`
         : ''
     }
-  </div>`;
+  </section>`;
 }
 
 /**

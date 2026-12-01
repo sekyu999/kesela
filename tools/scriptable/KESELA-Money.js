@@ -244,7 +244,7 @@ const WARN = new Color('#d99a1e');
  * 貯金目標があれば「収入 − 支出 − 貯金目標」、無ければ予算の残り。どちらも無ければ null
  */
 function spendableOf(data) {
-  if (data.free !== null && data.hasIncome) return { value: data.free, label: '余り' };
+  if (data.free !== null && data.hasIncome) return { value: data.free, label: 'あまり' };
   return { value: null, label: !data.hasIncome ? '収入が未記録' : '貯金目標が未設定' };
 }
 
@@ -297,19 +297,29 @@ function addPaceBar(stack, data, width, height) {
   return { over };
 }
 
-/** 大きな金額の下に出す1行（「余り・あと◯日」のように、左に見出し・右に残り日数） */
-function addCaption(stack, label, daysLeft, size) {
-  const row = stack.addStack();
-  row.centerAlignContent();
+/**
+ * 金額のまとまり（「あまり」「予備費」）。
+ * 左に小さい見出し、右に大きい金額。その下に右よせで「あと◯日」、さらに下に帯。
+ */
+function addMoney(w, { label, text, daysLeft, size, capSize, minus }) {
+  const row = w.addStack();
+  row.bottomAlignContent();
   const l = row.addText(label);
-  l.font = Font.systemFont(size);
+  l.font = Font.systemFont(capSize);
   l.textColor = SUB;
   l.lineLimit = 1;
-  l.minimumScaleFactor = 0.6;
-  if (daysLeft === null || daysLeft === undefined) return;
   row.addSpacer();
-  const d = row.addText(`あと${daysLeft}日`);
-  d.font = Font.systemFont(size);
+  const v = row.addText(text);
+  v.font = Font.boldSystemFont(size);
+  v.textColor = minus ? new Color('#b4382c') : TEXT;
+  v.lineLimit = 1;
+  v.minimumScaleFactor = 0.5;
+
+  if (daysLeft === null || daysLeft === undefined) return;
+  const foot = w.addStack();
+  foot.addSpacer();
+  const d = foot.addText(`あと${daysLeft}日`);
+  d.font = Font.systemFont(capSize);
   d.textColor = SUB;
   d.lineLimit = 1;
 }
@@ -370,54 +380,44 @@ function buildWidget(data, family, note) {
     return w;
   }
 
-  // ホーム画面
+  // ホーム画面：日付 → あまり → 予備費 の順に、同じ形（見出し・金額・あと◯日・帯）で並べる
   w.backgroundColor = BG;
   w.setPadding(12, 14, 12, 14);
   const sp = spendableOf(data);
-
   const barWidth = family === 'small' ? 128 : 300;
+  const bigSize = family === 'small' ? 22 : 26;
+  const capSize = family === 'small' ? 10 : 11;
 
-  const head = w.addStack();
-  head.centerAlignContent();
-  const title = head.addText(todayText());
-  title.font = Font.boldSystemFont(family === 'small' ? 17 : 19);
-  title.textColor = ACCENT;
-  head.addSpacer();
+  const title = w.addText(todayText());
+  title.font = Font.boldSystemFont(family === 'small' ? 20 : 24);
+  title.textColor = TEXT;
   w.addSpacer(4);
   // 今月がどこまで来たかも、お金と同じように帯で出す
   addBar(w, (data.day - 1) / data.daysInMonth, barWidth, 4, SUB);
 
-  w.addSpacer(family === 'small' ? 7 : 9);
+  w.addSpacer(family === 'small' ? 9 : 11);
+  addMoney(w, {
+    label: sp.value === null ? '' : sp.label,
+    text: sp.value === null ? sp.label : yen(sp.value),
+    daysLeft: data.daysLeft,
+    size: sp.value === null ? Math.round(bigSize * 0.6) : bigSize,
+    capSize,
+    minus: sp.value !== null && sp.value < 0,
+  });
+  w.addSpacer(3);
+  addPaceBar(w, data, barWidth, 6);
 
-  // いちばん大きく出すのは「余り」
-  const big = w.addText(sp.value === null ? sp.label : yen(sp.value));
-  big.font = Font.boldSystemFont(family === 'small' ? 22 : 26);
-  big.textColor = sp.value !== null && sp.value < 0 ? new Color('#b4382c') : TEXT;
-  big.lineLimit = 1;
-  big.minimumScaleFactor = 0.5;
-  const capSize = family === 'small' ? 10 : 11;
-  addCaption(w, sp.value === null ? 'アプリで設定するとここに出ます' : sp.label, sp.value === null ? null : data.daysLeft, capSize);
-
-  w.addSpacer(6);
-  addPaceBar(w, data, barWidth, 8);
-  w.addSpacer(5);
-
-  const spent = w.addText(`支出 ${yen(data.expense)}`);
-  spent.font = Font.systemFont(family === 'small' ? 10 : 12);
-  spent.textColor = TEXT;
-  spent.lineLimit = 1;
-  spent.minimumScaleFactor = 0.6;
-
-  // 予備費も「余り」と同じ形で：金額・あと◯日・残りの帯
   if (data.reserve?.on) {
-    w.addSpacer(family === 'small' ? 7 : 9);
-    const res = w.addText(`予備費 ${yen(data.reserve.balance)}`);
-    res.font = Font.boldSystemFont(family === 'small' ? 13 : 15);
-    res.textColor = data.reserve.balance < 0 ? new Color('#b4382c') : TEXT;
-    res.lineLimit = 1;
-    res.minimumScaleFactor = 0.6;
-    addCaption(w, `枠 ${yen(data.reserve.target)}`, data.reserve.daysLeft, capSize);
-    w.addSpacer(4);
+    w.addSpacer(family === 'small' ? 9 : 11);
+    addMoney(w, {
+      label: '予備費',
+      text: yen(data.reserve.balance),
+      daysLeft: data.reserve.daysLeft,
+      size: bigSize,
+      capSize,
+      minus: data.reserve.balance < 0,
+    });
+    w.addSpacer(3);
     addBar(
       w,
       Math.max(0, data.reserve.balance) / Math.max(data.reserve.target, 1),
@@ -428,7 +428,7 @@ function buildWidget(data, family, note) {
   }
 
   if (family === 'large') {
-    w.addSpacer(10);
+    w.addSpacer(12);
     const stats = w.addStack();
     addStat(stats, '収入', yen(data.income), 14);
     stats.addSpacer();
