@@ -28,7 +28,7 @@ function shiftDate(ymd, days) {
  */
 function reserveCheckHtml() {
   return `<label class="check-row kb-reserve-check" data-reserve-check hidden>
-    <input type="checkbox" name="reserve" value="1">${t('予備費から出す（支出・貯金額に入れない）')}
+    <input type="checkbox" name="reserve" value="1">${t('予備費')}
   </label>`;
 }
 

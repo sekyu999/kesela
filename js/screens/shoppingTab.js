@@ -27,10 +27,12 @@ export function resetSegment() {
 
 export function mount(el) {
   el.innerHTML = `
-    <div class="segmented shop-seg" role="tablist">
-      ${SEGMENTS.map(
-        (s) => `<button type="button" role="tab" data-seg="${s.key}" aria-selected="${String(s.key === segment)}">${t(s.label)}</button>`
-      ).join('')}
+    <div class="tab-seg">
+      <div class="segmented shop-seg" role="tablist">
+        ${SEGMENTS.map(
+          (s) => `<button type="button" role="tab" data-seg="${s.key}" aria-selected="${String(s.key === segment)}">${t(s.label)}</button>`
+        ).join('')}
+      </div>
     </div>
     <div class="shop-view"></div>`;
   const view = el.querySelector('.shop-view');

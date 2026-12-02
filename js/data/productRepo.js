@@ -111,9 +111,24 @@ export async function saveProduct(id, raw) {
   });
 }
 
-/** 売り場（カテゴリ）だけを変える（価格の画面から直せるように） */
-export async function setProductCategory(id, categoryId) {
-  await applyChanges(id, { categoryId: categoryId || null });
+/**
+ * 名前・カテゴリ・単位だけを変える（価格の画面から直せるように）。
+ * 在庫や栄養は触らない。入力が不正なら ValidationError
+ */
+export async function saveProductBasics(id, { name, categoryId, inventoryUnit }) {
+  const errors = {};
+  const n = String(name ?? '').trim();
+  if (!n) errors.name = '商品名を入力してください';
+  else if (n.length > 40) errors.name = '40文字以内にしてください';
+  const unit = String(inventoryUnit ?? '').trim();
+  if (!unit) errors.inventoryUnit = '単位を入力してください';
+  else if (unit.length > 10) errors.inventoryUnit = '10文字以内にしてください';
+  if (Object.keys(errors).length) throw new ValidationError(errors);
+
+  await db.transaction('rw', db.products, async () => {
+    await assertUniqueName(n, id);
+    await applyChanges(id, { name: n, categoryId: categoryId || null, inventoryUnit: unit });
+  });
 }
 
 /** 在庫数を ±delta する（0〜999 の範囲に収める） */

@@ -46,10 +46,12 @@ export function resetSegment() {
 export function mount(el) {
   viewMonth ??= thisMonth();
   el.innerHTML = `
-    <div class="segmented kakeibo-seg" role="tablist">
-      ${SEGMENTS.map(
-        (s) => `<button type="button" role="tab" data-seg="${s.key}" aria-selected="${String(s.key === segment)}">${t(s.label)}</button>`
-      ).join('')}
+    <div class="tab-seg">
+      <div class="segmented kakeibo-seg" role="tablist">
+        ${SEGMENTS.map(
+          (s) => `<button type="button" role="tab" data-seg="${s.key}" aria-selected="${String(s.key === segment)}">${t(s.label)}</button>`
+        ).join('')}
+      </div>
     </div>
     <div class="kakeibo-view"></div>`;
   const view = el.querySelector('.kakeibo-view');
@@ -180,7 +182,7 @@ function mountMonth(el) {
     const { rows, categories, fixedCosts, savingsGoal, reserve, reserveRows } = state;
     navEl.innerHTML = monthNavHtml(viewMonth);
     const rs = reserveState(reserve, reserveRows, viewMonth);
-    const s = summarize(rows, { savingsGoal: resolveSavingsGoal(savingsGoal, viewMonth), reserveAdd: rs?.add ?? 0 });
+    const s = summarize(rows, { savingsGoal: resolveSavingsGoal(savingsGoal, viewMonth) });
     // 円グラフ・内訳は、予備費から出した分を外した「ふだんの支出」で見る
     const normalRows = rows.filter((r) => !r.reserve);
     // 左＝変動費だけ（何に使ったかが分かる）、右＝固定費も入れた全体
@@ -246,7 +248,7 @@ function freeHtml(s) {
   if (s.free === null) {
     return `<p class="notice kb-notice">${t('上の「貯金目標」を決めると、今月自由に使えるお金が出せます。')}</p>`;
   }
-  const keep = s.savingsGoal + s.reserveAdd;
+  const keep = s.savingsGoal;
   const total = Math.max(s.income, s.expense + keep, 1);
   const pct = (n) => `${(n / total) * 100}%`;
   return `<div class="kb-free ${s.free < 0 ? 'is-over' : ''}">
@@ -378,7 +380,6 @@ function donutsHtml(varCats, allCats, s) {
       ${col(t('支出'), variable, s.variable)}
       ${col(t('固定費'), fixedRows, fixedTotal)}
     </div>
-    <p class="kb-free-note">${t('名前をタップすると、その記録の一覧が見られます。')}</p>
   </section>`;
 }
 

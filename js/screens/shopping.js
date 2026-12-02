@@ -23,7 +23,6 @@ import { groupByCategory } from '../domain/shelf.js';
 import { listAllRecords } from '../data/priceRepo.js';
 import { compareStores } from '../domain/pricing.js';
 import { storeBadgeHtml } from '../ui/storeBadge.js';
-import { shortage } from '../domain/product.js';
 import { openPriceSheet } from './priceSheet.js';
 import { mountProductPrices } from './prices.js';
 import { esc } from '../lib/util.js';
@@ -160,7 +159,6 @@ function itemRowHtml(it, product, { bestStores, storeById, storeId } = {}) {
   const badges = [];
   if (it.source === 'manual' && !it.productId) badges.push(`<span class="badge badge-muted">${t('手動')}</span>`);
   if (it.source === 'health') badges.push(`<span class="badge badge-muted">${t('健康提案')}</span>`);
-  if (product && shortage(product) === 0) badges.push(`<span class="badge">${t('在庫は足りています')}</span>`);
 
   const best = (it.productId && bestStores?.get(it.productId)) || [];
   const elsewhere = storeId && best.length && !best.includes(storeId);
@@ -298,7 +296,7 @@ async function openAddSheet(state) {
 function categorySelect(categories, selected) {
   return `
     <div class="field">
-      <label for="f-categoryId">${t('売り場（カテゴリ）')} <span class="optional">${t('任意・並び順に使います')}</span></label>
+      <label for="f-categoryId">${t('カテゴリ')}</label>
       <select id="f-categoryId" name="categoryId" class="select">
         <option value="">${t('指定なし')}</option>
         ${categories.map((c) => `<option value="${c.id}" ${c.id === selected ? 'selected' : ''}>${esc(t(c.name))}</option>`).join('')}

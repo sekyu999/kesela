@@ -80,7 +80,7 @@ export function mount(el) {
         .map(
           (g) => `
           <section>
-            <h2 class="section-title">${esc(t(g.name))}</h2>
+            <h2 class="section-title list-head">${esc(t(g.name))}</h2>
             <ul class="list sortable">${g.items.map((p) => rowHtml(p)).join('')}</ul>
           </section>`
         )

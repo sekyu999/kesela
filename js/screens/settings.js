@@ -39,7 +39,7 @@ const TABLE_LABELS = {
   categories: 'カテゴリ',
   products: '商品',
   stores: '店舗',
-  storeShelfOrders: '売り場順',
+  storeShelfOrders: 'カテゴリの順番',
   shoppingListItems: '買い物リスト',
   priceRecords: '価格記録',
   foodGroups: '食事グループ',
@@ -473,7 +473,7 @@ function openCategorySheet() {
         </div>
       </form>
       <section style="margin-top:20px">
-        <h3 class="section-title">${t('並び順（≡ を押さえて動かす）')}</h3>
+        <h3 class="section-title">${t('並び順')}</h3>
         <ol class="list shelf-list" id="cat-list"></ol>
       </section>`,
     onClose: () => stop?.(),

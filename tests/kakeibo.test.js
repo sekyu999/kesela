@@ -178,13 +178,11 @@ test('予備費の設定がなければ何も出さない', () => {
 
 test('予備費から出した支出は、支出・貯金額・使えるお金に入らない', () => {
   const rows = [tx('income', 300000), tx('expense', 200000), { ...tx('expense', 30000), reserve: true }];
-  const s = summarize(rows, { savingsGoal: 50000, reserveAdd: 25000 });
+  const s = summarize(rows, { savingsGoal: 50000 });
   assert.equal(s.expense, 200000);
   assert.equal(s.reserveSpent, 30000);
-  // 収入 ＝ 支出 ＋ 予備費に回す分 ＋ 貯金額
-  assert.equal(s.savings, 300000 - 200000 - 25000);
-  assert.equal(s.free, s.savings - 50000);
-  // 貯金目標がなくても、予備費があれば使えるお金を出す
-  assert.equal(summarize(rows, { reserveAdd: 25000 }).free, 75000);
+  // 予備費は家計とは別のお金：貯金額も使えるお金も、予備費に左右されない
+  assert.equal(s.savings, 300000 - 200000);
+  assert.equal(s.free, 100000 - 50000);
   assert.equal(summarize(rows).free, null);
 });

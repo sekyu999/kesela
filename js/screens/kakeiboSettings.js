@@ -163,7 +163,7 @@ export async function openCategoryList() {
   async function render() {
     const categories = (await listExpenseCategories()).filter((c) => c.type === 'expense');
     body.innerHTML = `
-      <p class="sheet-lead">${t('名前と色を変えられます。≡ を押さえると並べ替えられます。並べた順に表示します。')}</p>
+      <p class="sheet-lead">${t('名前と色を変えられます。')}</p>
       <ul class="list compact-list cat-list" data-cat-list>
         ${categories
           .map(

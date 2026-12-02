@@ -6,7 +6,7 @@ import { watch } from '../ui/live.js';
 import { openSheet } from '../ui/sheet.js';
 import { showErrors, bindErrorClear, formValues } from '../ui/form.js';
 import { toast } from '../ui/toast.js';
-import { listProducts, getProduct, saveProductOrder, setProductCategory, deleteProduct, countRelated, ValidationError } from '../data/productRepo.js';
+import { listProducts, getProduct, saveProductOrder, saveProductBasics, deleteProduct, countRelated, ValidationError } from '../data/productRepo.js';
 import {
   listStores,
   getStore,
@@ -24,7 +24,6 @@ import { listCategories } from '../data/categoryRepo.js';
 import { compareStores, UNIT_BASE } from '../domain/pricing.js';
 import { makeSortable, dragHandle } from '../ui/sortable.js';
 import { openPriceSheet } from './priceSheet.js';
-import { openProductSheet } from './productSheet.js';
 import { storeBadgeHtml, colorPickerHtml } from '../ui/storeBadge.js';
 import { PALETTE_SIZE } from '../domain/kakeibo.js';
 import { esc } from '../lib/util.js';
@@ -68,7 +67,7 @@ function bindActions(el) {
         openStoreSheet(id);
         break;
       case 'add-product':
-        openProductSheet(undefined, { trackStock: false });
+        openPriceSheet();
         break;
     }
   });
@@ -135,22 +134,20 @@ function renderCompare(body) {
       const rest = products.filter((p) => !known.has(p.categoryId));
 
       body.innerHTML = `
-        <p class="note">${t('≡ を押さえると並べ替えられます。')}</p>
         ${groups
           .map(
             (g) => `<section>
-              <h2 class="section-title">${esc(g.c.name)}</h2>
+              <h2 class="section-title list-head">${esc(g.c.name)}</h2>
               <ul class="list price-list" data-sortable>${g.items.map(rowHtml).join('')}</ul>
             </section>`
           )
           .join('')}
         ${
           rest.length
-            ? `<section><h2 class="section-title">${t('その他')}</h2>
+            ? `<section><h2 class="section-title list-head">${t('その他')}</h2>
                 <ul class="list price-list" data-sortable>${rest.map(rowHtml).join('')}</ul></section>`
             : ''
-        }
-        <p class="note">${t('商品名をタップすると、お店ごとの価格を記録できます。右下の「＋ 商品」は、在庫に入れず価格だけ比べたい物（お菓子・外食など）の登録に使います。')}</p>`;
+        }`;
 
       body.querySelectorAll('[data-sortable]').forEach((list) => makeSortable(list, { onSort: saveProductOrder }));
     }
@@ -243,15 +240,30 @@ export async function openProductPriceSheet(productId) {
   const canDelete = product.trackStock === false;
   const sheet = openSheet({
     title: t('{name}の価格', { name: product.name }),
-    body: `<div class="field">
-        <label for="f-pcat">${t('売り場（カテゴリ）')}</label>
-        <select id="f-pcat" class="select" data-product-cat>
-          <option value="">${t('指定なし')}</option>
-          ${categories
-            .map((c) => `<option value="${c.id}" ${c.id === product.categoryId ? 'selected' : ''}>${esc(t(c.name))}</option>`)
-            .join('')}
-        </select>
-      </div>
+    body: `<form novalidate class="product-basics">
+        <div class="field">
+          <label for="f-pname">${t('商品名')}</label>
+          <input id="f-pname" name="name" class="input" value="${esc(product.name)}" autocomplete="off">
+          <p class="field-error" data-error-for="name"></p>
+        </div>
+        <div class="field">
+          <label for="f-pcat">${t('カテゴリ')}</label>
+          <select id="f-pcat" name="categoryId" class="select">
+            <option value="">${t('指定なし')}</option>
+            ${categories
+              .map((c) => `<option value="${c.id}" ${c.id === product.categoryId ? 'selected' : ''}>${esc(t(c.name))}</option>`)
+              .join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-punit">${t('数える単位')}</label>
+          <div class="row">
+            <input id="f-punit" name="inventoryUnit" class="input grow" value="${esc(product.inventoryUnit ?? '')}" autocomplete="off">
+            <button type="submit" class="btn">${t('変更')}</button>
+          </div>
+          <p class="field-error" data-error-for="inventoryUnit"></p>
+        </div>
+      </form>
       <div class="stack" id="price-detail"></div>
       ${
         canDelete
@@ -261,9 +273,19 @@ export async function openProductPriceSheet(productId) {
     onClose: () => stop?.(),
   });
 
-  sheet.el.querySelector('[data-product-cat]').addEventListener('change', async (e) => {
-    await setProductCategory(productId, e.target.value);
-    toast(t('売り場を変えました'));
+  const basics = sheet.el.querySelector('form.product-basics');
+  bindErrorClear(basics);
+  basics.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = formValues(basics);
+    try {
+      await saveProductBasics(productId, v);
+      sheet.el.querySelector('.sheet-header h2').textContent = t('{name}の価格', { name: v.name.trim() });
+      toast(t('保存しました'));
+    } catch (err) {
+      if (err instanceof ValidationError) showErrors(basics, err.errors);
+      else throw err;
+    }
   });
 
   sheet.el.querySelector('[data-del-product]')?.addEventListener('click', async () => {
@@ -331,8 +353,7 @@ function renderStores(body) {
     },
     (stores) => {
       body.innerHTML = stores.length
-        ? `<p class="note">${t('≡ を押さえると並べ替えられます。')}</p>
-          <ul class="list store-list">${stores
+        ? `<ul class="list store-list">${stores
             .map(
               (s) => `<li data-id="${s.id}">
                 ${dragHandle(esc(s.name))}
@@ -398,11 +419,10 @@ async function openStoreSheet(storeId) {
       </form>
       <section style="margin-top:18px">
         <h3 class="section-title">${t('お店の色')}</h3>
-        <p class="note">${t('価格比較や買い物リストで、この色と頭文字で表示します。')}</p>
         ${colorPickerHtml(store.colorIndex ?? 0, PALETTE_SIZE)}
       </section>
       <section style="margin-top:24px">
-        <h3 class="section-title">${t('売り場の順番（≡ を押さえて動かす）')}</h3>
+        <h3 class="section-title">${t('カテゴリの順番')}</h3>
         <ol class="list shelf-list" id="shelf"></ol>
       </section>
       <div class="form-actions"><button type="button" class="btn-danger-text" data-delete-store>${t('この店舗を削除')}</button></div>`,

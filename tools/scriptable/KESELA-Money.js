@@ -172,9 +172,9 @@ async function loadMoney(key) {
   const goal = pickGoal(metaOf('savingsGoal'), month);
   const reserve = reserveNow(metaOf('reserve'), transactions, month);
   // 貯金目標か予備費があれば「余り」を出す
-  const planned = goal > 0 || reserve.add > 0;
-  // 収入 − 支出 − 予備費に回す分 ＝ 貯金額
-  const savings = income - expense - reserve.add;
+  // 予備費は家計とは別のお金なので、貯金額にも「あまり」にも関わらない
+  const planned = goal > 0;
+  const savings = income - expense;
 
   // 固定費がまだ今月の記録に入っていないか（アプリを開くと入る）
   const active = fixedCosts.filter((f) => (!f.startMonth || f.startMonth <= month) && (!f.endMonth || f.endMonth >= month));

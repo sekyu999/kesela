@@ -43,9 +43,11 @@ let meal = 'all';
 export function mount(el) {
   el.innerHTML = `
     <div class="stack">
-      <div class="segmented" role="tablist">
-        <button type="button" role="tab" data-tab="daily">${t('栄養・食費')}</button>
-        <button type="button" role="tab" data-tab="suggest">${t('食材の提案')}</button>
+      <div class="tab-seg">
+        <div class="segmented" role="tablist">
+          <button type="button" role="tab" data-tab="daily">${t('栄養・食費')}</button>
+          <button type="button" role="tab" data-tab="suggest">${t('食材の提案')}</button>
+        </div>
       </div>
       <div id="tab-body"></div>
     </div>

@@ -78,7 +78,7 @@ export function sumAmount(list) {
  * @param {Array} transactions その月の取引
  * @param {{ savingsGoal?: number }} opts
  */
-export function summarize(transactions, { savingsGoal = 0, reserveAdd = 0 } = {}) {
+export function summarize(transactions, { savingsGoal = 0 } = {}) {
   const income = sumAmount(transactions.filter((t) => t.type === 'income'));
   // 予備費から出した支出は、ふだんの支出とは別に数える
   const normal = transactions.filter((t) => t.type === 'expense' && !t.reserve);
@@ -86,9 +86,8 @@ export function summarize(transactions, { savingsGoal = 0, reserveAdd = 0 } = {}
   const reserveSpent = sumAmount(transactions.filter((t) => t.type === 'expense' && t.reserve));
   const fixed = sumAmount(normal.filter((t) => t.source === 'fixed'));
   const goal = Math.max(0, Math.round(Number(savingsGoal) || 0));
-  const add = Math.max(0, Math.round(Number(reserveAdd) || 0));
-  // 収入 ＝ 支出 ＋ 予備費に回す分 ＋ 貯金額
-  const savings = income - expense - add;
+  // 予備費は家計とは別のお金なので、貯金額にも使えるお金にも関わらない
+  const savings = income - expense;
   return {
     income,
     expense,
@@ -97,9 +96,8 @@ export function summarize(transactions, { savingsGoal = 0, reserveAdd = 0 } = {}
     variable: expense - fixed,
     savings,
     savingsGoal: goal,
-    reserveAdd: add,
-    // 貯金目標も予備費も無い時は「使えるお金」を出さない（貯金額とまったく同じ数字になるため）
-    free: goal > 0 || add > 0 ? savings - goal : null,
+    // 貯金目標が無い時は「使えるお金」を出さない（貯金額とまったく同じ数字になるため）
+    free: goal > 0 ? savings - goal : null,
     toGoal: goal > 0 ? goal - savings : null,
     hasIncome: transactions.some((t) => t.type === 'income'),
     count: transactions.length,

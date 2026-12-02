@@ -259,4 +259,8 @@ export default {
   自由に使えるお金: 'Free to spend',
   予備費を編集: 'Edit the reserve',
   売り場を変えました: 'Changed the aisle',
+  '名前と色を変えられます。': 'You can change the name and color.',
+  商品と価格を追加: 'Add an item and its price',
+  カテゴリの順番: 'Category order',
+  並び順: 'Order',
 };
