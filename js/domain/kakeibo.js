@@ -8,6 +8,8 @@
 // 固定費も固定収入も月初に1件ずつ記録済みなので、どの式も支出を1回しか引かない。
 
 
+import { addMonths } from './plans.js';
+
 /** 円グラフ・店舗の色に使うパレットの数（css の --swatch-1 … に対応） */
 export const PALETTE_SIZE = 10;
 
@@ -249,40 +251,46 @@ export function normalizeReserve(raw) {
   return { months, amount, startMonth };
 }
 
-/** 毎月増える枠（4か月に10万円なら 25,000円） */
+/** 1か月あたりの目安（4か月に10万円なら 25,000円）。設定の画面で出すだけ */
 export function monthlyReserve(reserve) {
   const r = normalizeReserve(reserve);
   return r ? Math.round(r.amount / r.months) : 0;
 }
 
 /**
- * その月の時点での予備費の残り。
- * 始めた月から毎月 monthly ずつ増やし（上限 amount）、予備費から出した支出を引く。
+ * その月が入っている予備費の期間（「4か月に10万円」なら4か月ひとまとまり）。
+ * 始めた月から数えるので、月が変わっても同じ期間の間は同じ区切りになる。
+ */
+export function reservePeriod(reserve, month) {
+  const r = normalizeReserve(reserve);
+  if (!r) return null;
+  const start = r.startMonth ?? month;
+  const index = Math.floor(monthsBetween(start, month) / r.months);
+  const from = addMonths(start, index * r.months);
+  return { from, to: addMonths(from, r.months - 1), months: r.months };
+}
+
+/**
+ * その月が入っている期間の予備費の使いぐあい。
+ * 期間の間は、月が変わっても同じ枠・同じ記録を出す（記録の月を直せば、その月が入る期間に移る）。
  * @param {object|null} reserve 設定
- * @param {Array} reserveRows 予備費から出した記録（date と amount だけ使う。全期間ぶん）
+ * @param {Array} reserveRows 予備費の印が付いた記録（全期間ぶん）
  * @param {string} month YYYY-MM
- * @returns {{target:number, monthly:number, add:number, spent:number, balance:number, over:boolean}|null}
+ * @returns {{target:number, months:number, from:string, to:string, rows:Array,
+ *            spent:number, balance:number, over:boolean}|null}
  */
 export function reserveState(reserve, reserveRows, month) {
   const r = normalizeReserve(reserve);
   if (!r) return null;
-  const monthly = monthlyReserve(r);
-  const start = r.startMonth && r.startMonth <= month ? r.startMonth : month;
-  const perMonth = new Map();
-  for (const t of reserveRows ?? []) {
-    const m = monthOf(t.date);
-    if (m < start || m > month) continue;
-    perMonth.set(m, (perMonth.get(m) ?? 0) + (Number(t.amount) || 0));
-  }
-  let balance = 0;
-  let add = 0;
-  let spent = 0;
-  for (const m of lastMonths(month, monthsBetween(start, month) + 1)) {
-    add = Math.max(0, Math.min(monthly, r.amount - balance));
-    spent = perMonth.get(m) ?? 0;
-    balance += add - spent;
-  }
-  return { target: r.amount, monthly, add, spent, balance, over: balance < 0 };
+  const { from, to } = reservePeriod(r, month);
+  const rows = (reserveRows ?? [])
+    .filter((t) => {
+      const m = monthOf(t.date);
+      return m >= from && m <= to;
+    })
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const spent = sumAmount(rows);
+  return { target: r.amount, months: r.months, from, to, rows, spent, balance: r.amount - spent, over: spent > r.amount };
 }
 
 /**

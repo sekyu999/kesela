@@ -166,10 +166,10 @@ function planRow(p) {
     <button type="button" class="row-button" data-action="edit" data-id="${p.id}">
       <span class="grow plan-main">${kindIcon(p.kind)}<span class="plan-title">${esc(p.title)}${
         p.memo ? `<span class="plan-memo">${esc(p.memo)}</span>` : ''
-      }<span class="visually-hidden">${money(p.price)}</span></span></span>
+      }${p.price ? `<span class="visually-hidden">${money(p.price)}</span>` : ''}</span></span>
     </button>
     <span class="plan-side">
-      <span class="plan-price" data-action="edit" data-id="${p.id}" aria-hidden="true">${money(p.price)}</span>
+      <span class="plan-price" data-action="edit" data-id="${p.id}" aria-hidden="true">${p.price ? money(p.price) : ''}</span>
       ${
         url
           ? `<a class="plan-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('{name}のリンクを開く', { name: p.title }))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></a>`

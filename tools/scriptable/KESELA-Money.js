@@ -114,41 +114,33 @@ function pickGoal(value, month) {
 
 /**
  * 予備費（xか月にy円まで使ってよい枠）。アプリの js/domain/kakeibo.js と同じ計算。
- * 毎月 y÷x ずつ枠が増え（上限 y）、「予備費から出す」を付けた支出を引く
+ * 「始めた月」から xか月ずつを1つの期間として、その期間で使った分を引く
  */
 function reserveNow(setting, transactions, month) {
   const months = Math.floor(Number(setting?.months));
   const amount = Math.round(Number(setting?.amount));
-  const off = { on: false, add: 0, spent: 0, balance: 0, target: 0 };
+  const off = { on: false, spent: 0, balance: 0, target: 0 };
   if (!Number.isFinite(months) || months < 1 || !Number.isFinite(amount) || amount <= 0) return off;
-  const monthly = Math.round(amount / months);
-  const start = setting.startMonth && setting.startMonth <= month ? setting.startMonth : month;
-  const perMonth = new Map();
-  for (const t of transactions) {
-    if (!t.reserve || t.type !== 'expense') continue;
-    const m = String(t.date ?? '').slice(0, 7);
-    if (m < start || m > month) continue;
-    perMonth.set(m, (perMonth.get(m) ?? 0) + (Number(t.amount) || 0));
-  }
-  let balance = 0;
-  let add = 0;
-  let spent = 0;
-  let m = start;
-  for (let i = 0; i < 600 && m <= month; i++) {
-    add = Math.max(0, Math.min(monthly, amount - balance));
-    spent = perMonth.get(m) ?? 0;
-    balance += add - spent;
-    m = addMonths(m, 1);
-  }
-  // 「xか月にy円」の、今の期間の終わり（末日）まであと何日か
-  const periods = Math.floor(Math.max(0, monthsBetween(start, month)) / months) + 1;
-  const endMonth = addMonths(start, periods * months - 1);
-  const [ey, em] = endMonth.split('-').map(Number);
+
+  const start = setting.startMonth || month;
+  const index = Math.floor(monthsBetween(start, month) / months);
+  const from = addMonths(start, index * months);
+  const to = addMonths(from, months - 1);
+  const spent = transactions
+    .filter((t) => {
+      if (!t.reserve || t.type !== 'expense') return false;
+      const m = String(t.date ?? '').slice(0, 7);
+      return m >= from && m <= to;
+    })
+    .reduce((n, t) => n + (Number(t.amount) || 0), 0);
+
+  // 期間の終わり（末日）まであと何日か
+  const [ey, em] = to.split('-').map(Number);
   const end = new Date(ey, em, 0);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const daysLeft = Math.max(0, Math.round((end - today) / 86400000) + 1);
-  return { on: true, add, spent, balance, target: amount, daysLeft };
+  return { on: true, spent, balance: amount - spent, target: amount, daysLeft };
 }
 
 async function loadMoney(key) {

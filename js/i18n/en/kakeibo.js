@@ -263,4 +263,8 @@ export default {
   商品と価格を追加: 'Add an item and its price',
   カテゴリの順番: 'Category order',
   並び順: 'Order',
+  'ふだんの家計とは別に使ってよいお金。記録に「予備費」を付けると、その期間の枠から引かれます（支出・貯金額には入りません）。':
+    'Money you may spend outside the usual budget. A record marked "reserve" comes out of that period\'s pool, not your spending or savings.',
+  '{months}か月ごとに {total}（1か月あたり {amount}）': '{total} every {months} months ({amount} a month)',
+  '0円以上の整数で入力してください': 'Enter a whole number of yen, 0 or more',
 };

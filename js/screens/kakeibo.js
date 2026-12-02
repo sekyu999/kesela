@@ -209,7 +209,7 @@ function mountMonth(el) {
           ${freeHtml(s)}
         </section>
         ${allCats.length ? donutsHtml(varCats, allCats, s) : ''}
-        ${reserveHtml(rs, rows)}
+        ${reserveHtml(rs, categories, fixedCosts)}
         ${yearHtml(state.yearRows)}
         <button type="button" class="btn btn-block" data-action="fixed">${t('固定費・固定収入')}</button>
       </div>`;
@@ -261,16 +261,18 @@ function freeHtml(s) {
 }
 
 /**
- * 予備費：ふだんの家計とは別に使ってよいお金の残り。
+ * 予備費：ふだんの家計とは別に使ってよいお金。
+ * 「4か月に10万円」なら、その4か月の間は月が変わっても同じ枠・同じ記録を出す。
  * 未設定なら設定への案内だけ出す
  */
-function reserveHtml(rs, rows) {
+function reserveHtml(rs, categories = [], fixedCosts = []) {
   if (!rs) {
     return `<section class="card"><p class="kb-free-note kb-reserve-empty">
       <button type="button" class="btn btn-small" data-action="reserve">${t('予備費を設定')}</button>
       ${t('ふだんの家計とは別に使ってよいお金を決められます。')}</p></section>`;
   }
-  const used = rows.filter((r) => r.reserve && r.type === 'expense');
+  const catById = new Map(categories.map((c) => [c.id, c]));
+  const fxById = new Map(fixedCosts.map((f) => [f.id, f]));
   return `<section class="card kb-reserve ${rs.over ? 'is-over' : ''}">
     <div class="kb-free-head">
       <span>${t('予備費')}<button type="button" class="stat-edit" data-action="reserve" aria-label="${esc(t('予備費を編集'))}">${PEN_ICON}</button></span>
@@ -279,17 +281,21 @@ function reserveHtml(rs, rows) {
     <div class="kb-bar" role="img" aria-label="${esc(t('予備費の残り {balance}（枠 {target}）', { balance: money(rs.balance), target: money(rs.target) }))}">
       <span class="kb-bar-goal" style="width:${Math.max(0, Math.min(100, (rs.balance / Math.max(rs.target, 1)) * 100))}%"></span>
     </div>
+    <p class="note">${t('{from}〜{to}', { from: monthText(rs.from, null), to: monthText(rs.to, null) })}</p>
     ${
-      used.length
-        ? `<ul class="list compact-list">${used
-            .map(
-              (r) => `<li class="kb-row">
+      rs.rows.length
+        ? `<ul class="list compact-list">${rs.rows
+            .map((r) => {
+              const src = r.fixedCostId ? fxById.get(r.fixedCostId) : catById.get(r.categoryId);
+              const name = src?.name ?? t('未分類');
+              return `<li class="kb-row">
                 <button type="button" class="row-button" data-action="edit" data-id="${r.id}">
-                  <span class="grow kb-name">${r.memo ? esc(r.memo) : `<span class="kb-memo">${t('予備費')}</span>`}</span>
+                  <span class="kb-dot" style="background:var(--swatch-${(src?.colorIndex ?? 0) + 1})" aria-hidden="true"></span>
+                  <span class="grow kb-name">${r.memo ? esc(r.memo) : ''}<span class="kb-memo">${esc(name)}</span></span>
                   <span class="kb-amount">${money(r.amount)}</span>
                 </button>
-              </li>`
-            )
+              </li>`;
+            })
             .join('')}</ul>`
         : ''
     }

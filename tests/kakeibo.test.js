@@ -11,7 +11,7 @@ import {
   validateTransactionInput,
   validateYenOrEmpty,
   normalizeReserve,
-  monthlyReserve,
+  reservePeriod,
   reserveState,
   validateReserveInput,
 } from '../js/domain/kakeibo.js';
@@ -145,24 +145,30 @@ test('貯金目標は月ごとに決められる（古い形の数値1つも読�
 const RESERVE = { months: 4, amount: 100000, startMonth: '2026-09' };
 const used = (date, amount) => ({ type: 'expense', amount, date, reserve: true });
 
-test('予備費の枠は毎月増え、上限を超えない', () => {
-  assert.equal(monthlyReserve(RESERVE), 25000);
-  assert.equal(reserveState(RESERVE, [], '2026-09').balance, 25000);
-  assert.equal(reserveState(RESERVE, [], '2026-11').balance, 75000);
-  const full = reserveState(RESERVE, [], '2026-12');
-  assert.equal(full.balance, 100000);
-  assert.equal(reserveState(RESERVE, [], '2027-03').balance, 100000);
-  assert.equal(reserveState(RESERVE, [], '2027-03').add, 0);
+test('予備費の期間は、始めた月からxか月ずつ', () => {
+  assert.deepEqual(reservePeriod(RESERVE, '2026-09'), { from: '2026-09', to: '2026-12', months: 4 });
+  assert.deepEqual(reservePeriod(RESERVE, '2026-12'), { from: '2026-09', to: '2026-12', months: 4 });
+  assert.deepEqual(reservePeriod(RESERVE, '2027-01'), { from: '2027-01', to: '2027-04', months: 4 });
 });
 
-test('予備費から出した支出は枠から引かれ、翌月からまた増える', () => {
-  const rows = [used('2026-11-10', 50000)];
+test('期間の間は、月が変わっても同じ枠・同じ記録を出す', () => {
+  const rows = [used('2026-09-10', 30000), used('2026-12-02', 20000), used('2027-01-05', 5000)];
   const nov = reserveState(RESERVE, rows, '2026-11');
   assert.equal(nov.spent, 50000);
-  assert.equal(nov.balance, 25000);
-  assert.equal(reserveState(RESERVE, rows, '2026-12').balance, 50000);
-  // 枠より多く使えばマイナスになる（使いすぎが分かる）
-  assert.equal(reserveState(RESERVE, [used('2026-09-01', 40000)], '2026-09').over, true);
+  assert.equal(nov.balance, 50000);
+  assert.equal(nov.rows.length, 2);
+  // 12月も同じ中身（期間が同じ）
+  assert.deepEqual(reserveState(RESERVE, rows, '2026-12').rows.map((r) => r.date), nov.rows.map((r) => r.date));
+  // 次の期間に入ると、その期間の記録だけになる
+  const jan = reserveState(RESERVE, rows, '2027-01');
+  assert.equal(jan.spent, 5000);
+  assert.equal(jan.rows.length, 1);
+});
+
+test('枠より使えば使いすぎが分かる', () => {
+  const over = reserveState(RESERVE, [used('2026-09-01', 120000)], '2026-10');
+  assert.equal(over.balance, -20000);
+  assert.equal(over.over, true);
 });
 
 test('予備費の設定がなければ何も出さない', () => {

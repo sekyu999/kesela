@@ -84,7 +84,7 @@ export async function openReserveSheet(month = thisMonth()) {
     title: t('予備費'),
     body: `
       <form novalidate>
-        <p class="sheet-lead">${t('ふだんの家計とは別に使ってよいお金。記録に「予備費から出す」を付けると、支出・貯金額・自由に使えるお金には入らず、この枠から引かれます。')}</p>
+        <p class="sheet-lead">${t('ふだんの家計とは別に使ってよいお金。記録に「予備費」を付けると、その期間の枠から引かれます（支出・貯金額には入りません）。')}</p>
         <div class="field">
           <label for="f-rmonths">${t('期間')}</label>
           <div class="row">
@@ -126,7 +126,11 @@ export async function openReserveSheet(month = thisMonth()) {
     const months = Number(form.elements.namedItem('months').value);
     each.textContent =
       amount > 0 && months > 0
-        ? t('毎月 {amount} ずつ枠が増えます（たまる上限は {total}）', { amount: money(monthlyReserve({ months, amount })), total: money(amount) })
+        ? t('{months}か月ごとに {total}（1か月あたり {amount}）', {
+            months,
+            total: money(amount),
+            amount: money(monthlyReserve({ months, amount })),
+          })
         : t('期間と金額を入れると、毎月増える枠が出ます');
   };
   form.addEventListener('input', paint);

@@ -88,7 +88,7 @@ export function validatePriceInput(raw, today) {
 
   const price = Number(String(raw.price ?? '').replace(/[,円\s]/g, '')); // i18n-ignore
   if (!String(raw.price ?? '').trim()) errors.price = '金額を入力してください';
-  else if (!Number.isInteger(price) || price <= 0 || price > 1000000) errors.price = '1円以上の整数で入力してください';
+  else if (!Number.isInteger(price) || price < 0 || price > 1000000) errors.price = '0円以上の整数で入力してください';
 
   const memo = String(raw.memo ?? '').trim();
   if (memo.length > MEMO_MAX) errors.memo = 'メモは短くしてください';
