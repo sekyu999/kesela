@@ -267,4 +267,5 @@ export default {
     'Money you may spend outside the usual budget. A record marked "reserve" comes out of that period\'s pool, not your spending or savings.',
   '{months}か月ごとに {total}（1か月あたり {amount}）': '{total} every {months} months ({amount} a month)',
   '0円以上の整数で入力してください': 'Enter a whole number of yen, 0 or more',
+  '固定費を除いた支出{used}、残り{left}': 'Spending excluding fixed costs {used}, {left} left',
 };

@@ -248,14 +248,14 @@ function freeHtml(s) {
   if (s.free === null) {
     return `<p class="notice kb-notice">${t('上の「貯金目標」を決めると、今月自由に使えるお金が出せます。')}</p>`;
   }
-  const keep = s.savingsGoal;
-  const total = Math.max(s.income, s.expense + keep, 1);
-  const pct = (n) => `${(n / total) * 100}%`;
+  // 帯は「固定費を除いた支出（変動費）÷ 使える枠」。固定費は月初にまとめて記録されるため、
+  // 入れてしまうと月初から帯がほぼ埋まってしまう
+  const total = Math.max(s.variable + Math.max(s.free, 0), 1);
+  const pct = (n) => `${Math.max(0, Math.min(100, (n / total) * 100))}%`;
   return `<div class="kb-free ${s.free < 0 ? 'is-over' : ''}">
     <div class="kb-free-head"><span>${t('自由に使えるお金')}</span><strong>${money(s.free)}</strong></div>
-    <div class="kb-bar" role="img" aria-label="${esc(t('収入{income}、支出{expense}、貯金目標{goal}', { income: money(s.income), expense: money(s.expense), goal: money(s.savingsGoal) }))}">
-      <span class="kb-bar-used" style="width:${pct(s.expense)}"></span>
-      <span class="kb-bar-goal" style="width:${pct(keep)}"></span>
+    <div class="kb-bar" role="img" aria-label="${esc(t('固定費を除いた支出{used}、残り{left}', { used: money(s.variable), left: money(Math.max(s.free, 0)) }))}">
+      <span class="kb-bar-used ${s.free < 0 ? 'is-over' : ''}" style="width:${s.free < 0 ? '100%' : pct(s.variable)}"></span>
     </div>
   </div>`;
 }

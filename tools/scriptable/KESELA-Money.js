@@ -160,6 +160,8 @@ async function loadMoney(key) {
   const rowsNow = inMonth(month);
   const income = sum(rowsNow.filter((t) => t.type === 'income'));
   const expense = sum(rowsNow.filter((t) => t.type === 'expense'));
+  // 帯は固定費を除いた支出（変動費）で描く。固定費は月初にまとめて記録されるため
+  const fixed = sum(rowsNow.filter((t) => t.type === 'expense' && t.source === 'fixed'));
   const metaOf = (key) => meta.find((m) => m.key === key)?.value;
   const goal = pickGoal(metaOf('savingsGoal'), month);
   const reserve = reserveNow(metaOf('reserve'), transactions, month);
@@ -201,6 +203,7 @@ async function loadMoney(key) {
     daysLeft: Math.max(0, daysInMonth - day + 1), // 今日を含めてあと何日
     income,
     expense,
+    variable: expense - fixed,
     savings,
     goal,
     reserve,
@@ -259,14 +262,16 @@ function addBar(stack, ratio, width, height, color) {
 }
 
 /**
- * 使った割合の帯。
+ * 使った割合の帯（固定費を除いた支出で見る）。
  * 濃いバー＝使った割合、細い縦線＝今日の位置（今月のどこまで来たか）。
  * バーが縦線より先なら使いすぎ、手前なら余裕がある、と一目で分かる。
  */
 function addPaceBar(stack, data, width, height) {
   const sp = spendableOf(data);
-  const total = sp.value === null ? Math.max(data.expense, 1) : data.expense + Math.max(0, sp.value);
-  const usedW = Math.max(2, Math.min(width, (data.expense / Math.max(total, 1)) * width));
+  // 固定費を除いた支出（変動費）で描く。古い保存にしか無い時は支出で代用する
+  const spent = data.variable ?? data.expense;
+  const total = sp.value === null ? Math.max(spent, 1) : spent + Math.max(0, sp.value);
+  const usedW = Math.max(2, Math.min(width, (spent / Math.max(total, 1)) * width));
   const elapsedW = Math.max(0, Math.min(width, (data.day / data.daysInMonth) * width));
   const over = usedW > elapsedW + width * 0.02;
 
