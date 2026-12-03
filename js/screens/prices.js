@@ -257,11 +257,11 @@ export async function openProductPriceSheet(productId) {
         </div>
         <div class="field">
           <label for="f-punit">${t('数える単位')}</label>
-          <div class="row">
-            <input id="f-punit" name="inventoryUnit" class="input grow" value="${esc(product.inventoryUnit ?? '')}" autocomplete="off">
-            <button type="submit" class="btn">${t('変更')}</button>
-          </div>
+          <input id="f-punit" name="inventoryUnit" class="input" value="${esc(product.inventoryUnit ?? '')}" autocomplete="off">
           <p class="field-error" data-error-for="inventoryUnit"></p>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary btn-block">${t('保存')}</button>
         </div>
       </form>
       <div class="stack" id="price-detail"></div>
