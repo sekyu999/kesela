@@ -161,6 +161,9 @@ db.version(7)
 // 版8：使っていない予算（budgets）のテーブルを消す。記録に「予備費から出した印」を足す（既定は印なし）
 db.version(8).stores({ budgets: null });
 
+// 版9：家計のカテゴリをまとめるグループを追加（カテゴリの groupId で結びつける。今あるカテゴリはグループなしのまま）
+db.version(9).stores({ expenseGroups: 'id' });
+
 /** 並び順のない商品に、カテゴリごと名前順の sortOrder を付ける */
 export function withSortOrder(products) {
   const sorted = [...products].sort((a, b) => a.name.localeCompare(b.name, 'ja'));
@@ -205,6 +208,7 @@ export const DATA_TABLES = [
   'priceRecords',
   'foodGroups',
   'plans',
+  'expenseGroups',
   'expenseCategories',
   'transactions',
   'fixedCosts',

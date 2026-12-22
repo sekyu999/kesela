@@ -8,10 +8,10 @@ import { watch } from '../ui/live.js';
 import { openSheet } from '../ui/sheet.js';
 import { toast } from '../ui/toast.js';
 import { listByMonth, listBetween, listReserveRows } from '../data/transactionRepo.js';
-import { listExpenseCategories } from '../data/expenseCategoryRepo.js';
+import { listExpenseCategories, listExpenseGroups } from '../data/expenseCategoryRepo.js';
 import { listFixedCosts, generateFixedRows } from '../data/fixedCostRepo.js';
 import { getMeta, META } from '../data/metaRepo.js';
-import { summarize, byCategory, donutSlices, monthOf, resolveSavingsGoal, reserveState, lastMonths, monthlyTotals } from '../domain/kakeibo.js';
+import { summarize, byCategory, donutSlices, monthOf, resolveSavingsGoal, reserveState, lastMonths, monthlyTotals, expenseCategoryName } from '../domain/kakeibo.js';
 import { thisMonth, addMonths } from '../domain/plans.js';
 import { weekDays, weekStart } from '../ui/weekStart.js';
 import * as budget from './budget.js';
@@ -124,15 +124,15 @@ function mountInput(el) {
   });
 
   return watch(
-    () => listExpenseCategories(),
-    (categories) => {
+    () => Promise.all([listExpenseCategories(), listExpenseGroups()]),
+    ([categories, groups]) => {
       // カテゴリの一覧が変わった時だけ作り直す（書いている途中を消さないため）
-      const nextKey = categories.map((c) => `${c.id}:${c.name}:${c.colorIndex}`).join('|');
+      const nextKey = JSON.stringify([categories, groups]);
       if (nextKey === catKey) return;
       catKey = nextKey;
       quick?.destroy();
       quickEl.innerHTML = quickFormHtml();
-      quick = bindQuickForm(quickEl, categories);
+      quick = bindQuickForm(quickEl, categories, groups);
     }
   );
 }
@@ -152,8 +152,8 @@ function mountMonth(el) {
     // 円グラフ・凡例をタップしたら、その分類の記録一覧を出す
     const slice = e.target.closest('[data-slice]');
     if (slice && state) {
-      const row = state.allCats?.find((c) => c.key === slice.dataset.slice);
-      if (row) openSliceSheet(row, state.rows);
+      const row = state.allCats?.flatMap((c) => [c, ...c.children]).find((c) => c.key === slice.dataset.slice);
+      if (row) openSliceSheet(row, state);
       return;
     }
     // 年間グラフの棒をタップしたら、その月に移る
@@ -173,13 +173,13 @@ function mountMonth(el) {
 
   function render() {
     if (!state) return;
-    const { rows, categories, fixedCosts, savingsGoal, reserve, reserveRows } = state;
+    const { rows, categories, groups, fixedCosts, savingsGoal, reserve, reserveRows } = state;
     navEl.innerHTML = monthNavHtml(viewMonth);
     const rs = reserveState(reserve, reserveRows, viewMonth);
     const s = summarize(rows, { savingsGoal: resolveSavingsGoal(savingsGoal, viewMonth) });
     // 円グラフ・内訳は、予備費から出した分を外した「ふだんの支出」で見る
     const normalRows = rows.filter((r) => !r.reserve);
-    const allCats = byCategory(normalRows, categories, fixedCosts);
+    const allCats = byCategory(normalRows, categories, fixedCosts, 'expense', groups);
     state.allCats = allCats;
 
     bodyEl.innerHTML = `
@@ -197,7 +197,7 @@ function mountMonth(el) {
           ${freeHtml(s)}
         </section>
         ${donutHtml(allCats, s)}
-        ${reserveHtml(rs, categories, fixedCosts)}
+        ${reserveHtml(rs, categories, fixedCosts, groups)}
         ${yearHtml(state.yearRows)}
       </div>`;
   }
@@ -210,6 +210,7 @@ function mountMonth(el) {
         return {
           rows: await listByMonth(viewMonth),
           categories: await listExpenseCategories(),
+          groups: await listExpenseGroups(),
           fixedCosts: await listFixedCosts(),
           savingsGoal: await getMeta(META.savingsGoal),
           reserve: await getMeta(META.reserve),
@@ -252,7 +253,7 @@ function freeHtml(s) {
  * 「4か月に10万円」なら、その4か月の間は月が変わっても同じ枠・同じ記録を出す。
  * 未設定なら設定のボタンだけ出す
  */
-function reserveHtml(rs, categories = [], fixedCosts = []) {
+function reserveHtml(rs, categories = [], fixedCosts = [], groups = []) {
   if (!rs) {
     return `<button type="button" class="btn btn-block" data-action="reserve">${t('予備費を設定')}</button>`;
   }
@@ -272,7 +273,7 @@ function reserveHtml(rs, categories = [], fixedCosts = []) {
         ? `<ul class="list compact-list">${rs.rows
             .map((r) => {
               const src = r.fixedCostId ? fxById.get(r.fixedCostId) : catById.get(r.categoryId);
-              const name = src?.name ?? t('未分類');
+              const name = (r.fixedCostId ? src?.name : expenseCategoryName(src, groups)) || t('未分類');
               return `<li class="kb-row">
                 <button type="button" class="row-button" data-action="edit" data-id="${r.id}">
                   <span class="kb-dot" style="background:var(--swatch-${(src?.colorIndex ?? 0) + 1})" aria-hidden="true"></span>
@@ -339,6 +340,7 @@ function donutHtml(allCats, s) {
   const fixedRows = allCats.filter((c) => c.fixedCostId);
   const fixedTotal = s.expense - s.variable;
 
+  // グループは、その下に中のカテゴリを字下げして並べる
   const item = (c) => `<li>
     <button type="button" class="kb-legend-row" data-slice="${esc(c.key)}">
       <span class="kb-dot" style="${dotStyle(c)}"></span>
@@ -347,6 +349,7 @@ function donutHtml(allCats, s) {
         <span class="kb-legend-sub">${Math.round(c.ratio * 100)}% ${money(c.amount)}</span>
       </span>
     </button>
+    ${c.children.length ? `<ul class="kb-legend kb-legend-children">${c.children.map(item).join('')}</ul>` : ''}
   </li>`;
 
   const col = (label, list, total, edit = '') => `<div class="kb-legend-col">
@@ -373,12 +376,15 @@ function donutHtml(allCats, s) {
   </section>`;
 }
 
-/** その分類（カテゴリ・固定費）の、この月の記録一覧 */
-function openSliceSheet(row, rows) {
+/** その分類（グループ・カテゴリ・固定費）の、この月の記録一覧 */
+function openSliceSheet(row, { rows, categories, groups }) {
+  const catById = new Map(categories.map((c) => [c.id, c]));
+  const inside = new Set((row.children.length ? row.children : [row]).map((c) => c.categoryId ?? ''));
   const list = rows.filter(
     (r) =>
       r.type === 'expense' &&
-      (row.fixedCostId ? r.fixedCostId === row.fixedCostId : !r.fixedCostId && (r.categoryId ?? '') === (row.categoryId ?? ''))
+      !r.reserve && // 円グラフと同じく、予備費から出した分は入れない
+      (row.fixedCostId ? r.fixedCostId === row.fixedCostId : !r.fixedCostId && inside.has(r.categoryId ?? ''))
   );
   const total = list.reduce((n, r) => n + (Number(r.amount) || 0), 0);
   const days = new Map();
@@ -404,7 +410,12 @@ function openSliceSheet(row, rows) {
                   .map(
                     (r) => `<li class="kb-row">
                       <button type="button" class="row-button" data-action="edit" data-id="${r.id}">
-                        <span class="grow kb-name">${r.memo ? esc(r.memo) : `<span class="kb-memo">${esc(row.name)}</span>`}</span>
+                        <span class="grow kb-name">${r.memo ? esc(r.memo) : ''}${
+                          // グループの時は、メモがあっても中のどのカテゴリかを出す
+                          !r.memo || row.children.length
+                            ? `<span class="kb-memo">${esc(row.children.length ? (catById.get(r.categoryId)?.name ?? row.name) : row.name)}</span>`
+                            : ''
+                        }</span>
                         <span class="kb-amount">${money(r.amount)}</span>
                       </button>
                     </li>`
@@ -415,7 +426,8 @@ function openSliceSheet(row, rows) {
             .join('')
         : `<div class="placeholder">${t('この分類の記録はまだありません。')}</div>`
     }`;
-  const sheet = openSheet({ title: row.name, body });
+  const cat = row.categoryId ? catById.get(row.categoryId) : null;
+  const sheet = openSheet({ title: cat ? expenseCategoryName(cat, groups) : row.name, body });
   sheet.el.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action="edit"]');
     if (!btn) return;
@@ -475,7 +487,7 @@ function mountCalendar(el) {
 
   function render() {
     if (!state) return;
-    const { rows, categories, fixedCosts } = state;
+    const { rows, categories, groups, fixedCosts } = state;
     navEl.innerHTML = monthNavHtml(viewMonth);
 
     const [y, m] = viewMonth.split('-').map(Number);
@@ -512,7 +524,7 @@ function mountCalendar(el) {
     bodyEl.innerHTML = `
       <ul class="kb-cal-dow" aria-hidden="true">${weekDays(DOW).map((d) => `<li>${t(d)}</li>`).join('')}</ul>
       <ul class="kb-cal">${cells.join('')}</ul>
-      ${dayListHtml(rows, categories, fixedCosts)}`;
+      ${dayListHtml(rows, categories, fixedCosts, groups)}`;
   }
 
   function subscribe() {
@@ -521,6 +533,7 @@ function mountCalendar(el) {
       async () => ({
         rows: await listByMonth(viewMonth),
         categories: await listExpenseCategories(),
+        groups: await listExpenseGroups(),
         fixedCosts: await listFixedCosts(),
       }),
       (s) => {
@@ -535,7 +548,7 @@ function mountCalendar(el) {
 }
 
 /** 記録を日付ごとにまとめた一覧（色の丸とメモだけ。カテゴリ名は丸の色で表す） */
-function dayListHtml(rows, categories, fixedCosts) {
+function dayListHtml(rows, categories, fixedCosts, groups) {
   if (!rows.length) return `<div class="placeholder">${t('この月の記録はまだありません。')}</div>`;
   const catById = new Map(categories.map((c) => [c.id, c]));
   const fxById = new Map(fixedCosts.map((f) => [f.id, f]));
@@ -550,16 +563,16 @@ function dayListHtml(rows, categories, fixedCosts) {
       const total = list.reduce((s, r) => s + (r.type === 'expense' ? Number(r.amount) || 0 : 0), 0);
       return `<section class="kb-day">
         <h3 class="section-title kb-day-head"><span>${dateShort(date)}</span><span>${money(total)}</span></h3>
-        <ul class="list compact-list">${list.map((r) => dayRowHtml(r, catById, fxById)).join('')}</ul>
+        <ul class="list compact-list">${list.map((r) => dayRowHtml(r, catById, fxById, groups)).join('')}</ul>
       </section>`;
     })
     .join('');
 }
 
-function dayRowHtml(r, catById, fxById) {
+function dayRowHtml(r, catById, fxById, groups) {
   const fx = r.fixedCostId ? fxById.get(r.fixedCostId) : null;
   const src = fx ?? catById.get(r.categoryId);
-  const name = fx?.name ?? catById.get(r.categoryId)?.name ?? t('未分類');
+  const name = (fx?.name ?? expenseCategoryName(catById.get(r.categoryId), groups)) || t('未分類');
   return `<li class="kb-row ${r.type === 'income' ? 'is-income' : ''}">
     <button type="button" class="row-button" data-action="edit" data-id="${r.id}">
       <span class="kb-dot" style="background:var(--swatch-${(src?.colorIndex ?? 0) + 1})" aria-hidden="true"></span>

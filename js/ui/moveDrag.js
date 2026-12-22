@@ -29,7 +29,9 @@ export function makeMovable(root, { onDrop, label, handle = '.drag-handle' }) {
   });
 
   function drag(e, h, item, fromKey) {
-    const scroller = document.scrollingElement;
+    // シートの中ならシートを、そうでなければ画面をスクロールする
+    const sheet = root.closest('.sheet-body');
+    const scroller = sheet ?? document.scrollingElement;
     const rect = item.getBoundingClientRect();
     const offsetY = e.clientY - rect.top;
     const ghost = item.cloneNode(true);
@@ -39,7 +41,7 @@ export function makeMovable(root, { onDrop, label, handle = '.drag-handle' }) {
     tag.className = 'move-to';
     tag.hidden = true;
     ghost.append(tag);
-    document.body.append(ghost);
+    (root.closest('dialog') ?? document.body).append(ghost); // シートの上に出すには、シートの中に置く必要がある
     item.classList.add('move-source');
     root.classList.add('is-moving');
 
@@ -56,10 +58,12 @@ export function makeMovable(root, { onDrop, label, handle = '.drag-handle' }) {
     }
 
     const update = () => {
-      const bottom = window.innerHeight - BOTTOM_BAR;
+      const view = sheet?.getBoundingClientRect();
+      const top = view ? view.top : TOP_BAR;
+      const bottom = view ? view.bottom : window.innerHeight - BOTTOM_BAR;
       // 端に近いほど速く
       if (pointerY > bottom - EDGE) scroller.scrollTop += Math.ceil(SPEED * Math.min(1, (pointerY - (bottom - EDGE)) / EDGE));
-      else if (pointerY < TOP_BAR + EDGE) scroller.scrollTop -= Math.ceil(SPEED * Math.min(1, (TOP_BAR + EDGE - pointerY) / EDGE));
+      else if (pointerY < top + EDGE) scroller.scrollTop -= Math.ceil(SPEED * Math.min(1, (top + EDGE - pointerY) / EDGE));
       ghost.style.top = `${pointerY - offsetY}px`;
 
       // 指の下の移動先（写しは pointer-events:none なので下の要素が取れる）

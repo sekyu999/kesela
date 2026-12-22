@@ -24,6 +24,7 @@ import { makeSortable, dragHandle } from '../ui/sortable.js';
 import { openPriceSheet } from './priceSheet.js';
 import { openAddStoreSheet } from './storesSheet.js';
 import { storeBadgeHtml, storeDotsHtml } from '../ui/storeBadge.js';
+import { categoryPickerHtml, bindIconPickers, categoryHeading } from '../ui/iconPicker.js';
 import { esc } from '../lib/util.js';
 import { t, money } from '../lib/i18n.js';
 
@@ -88,11 +89,11 @@ export function mount(el) {
 
       // カテゴリごとにまとめ、カテゴリの中だけ並べ替えられるようにする
       const groups = groupByCategory(products, categories);
-      nav.update(groups.map((g) => ({ id: g.categoryId ?? '', name: g.name })));
+      nav.update(groups);
       body.innerHTML = groups
         .map(
           (g) => `<section data-cat="${g.categoryId ?? ''}">
-            <h2 class="section-title">${esc(t(g.name))}</h2>
+            ${categoryHeading(g)}
             <ul class="list price-list" data-sortable>${g.items.map(rowHtml).join('')}</ul>
           </section>`
         )
@@ -185,15 +186,7 @@ export async function openProductPriceSheet(productId) {
           <input id="f-pname" name="name" class="input" value="${esc(product.name)}" autocomplete="off" enterkeyhint="done">
           <p class="field-error" data-error-for="name"></p>
         </div>
-        <div class="field">
-          <label for="f-pcat">${t('カテゴリ')}</label>
-          <select id="f-pcat" name="categoryId" class="select">
-            <option value="">${t('指定なし')}</option>
-            ${categories
-              .map((c) => `<option value="${c.id}" ${c.id === product.categoryId ? 'selected' : ''}>${esc(t(c.name))}</option>`)
-              .join('')}
-          </select>
-        </div>
+        ${categoryPickerHtml(categories, product.categoryId, { none: !product.categoryId })}
       </form>
       <div class="stack" id="price-detail" style="margin-top:24px"></div>
       ${
@@ -212,6 +205,7 @@ export async function openProductPriceSheet(productId) {
 
   const basics = sheet.el.querySelector('form.product-basics');
   bindErrorClear(basics);
+  bindIconPickers(basics);
   autos.push(
     bindAutosave(
       basics,

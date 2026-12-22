@@ -3,7 +3,7 @@
 // そのため、ファイルを更新したときにキャッシュが原因で古い画面が出る、ということが起きにくい。
 
 // 版は node tools/release.mjs <版> で js/lib/version.js と一緒に上げる（APP_FILES もそのコマンドで作り直す）
-const CACHE = 'kesela-1.22.0';
+const CACHE = 'kesela-1.23.0';
 
 // オフラインでも開けるように最初に保存しておくファイル
 const APP_FILES = [
@@ -56,6 +56,7 @@ const APP_FILES = [
   'js/domain/backupFormat.js',
   'js/domain/calc.js',
   'js/domain/categories.js',
+  'js/domain/categoryLook.js',
   'js/domain/consumption.js',
   'js/domain/cost.js',
   'js/domain/fixedCost.js',
@@ -103,7 +104,9 @@ const APP_FILES = [
   'js/ui/autosave.js',
   'js/ui/calcPad.js',
   'js/ui/catNav.js',
+  'js/ui/categoryIcons.js',
   'js/ui/form.js',
+  'js/ui/iconPicker.js',
   'js/ui/icons.js',
   'js/ui/live.js',
   'js/ui/monthPick.js',

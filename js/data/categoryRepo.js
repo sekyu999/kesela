@@ -34,11 +34,12 @@ export async function addCategory(rawName) {
   });
 }
 
-export async function renameCategory(id, rawName) {
+/** 名前・アイコン・色を変える */
+export async function updateCategory(id, { name: rawName, icon, colorIndex }) {
   const name = checkName(rawName);
   await db.transaction('rw', db.categories, async () => {
     await assertUnique(name, id);
-    await db.categories.update(id, { name });
+    await db.categories.update(id, { name, icon, colorIndex: Number(colorIndex) || 0 });
   });
 }
 

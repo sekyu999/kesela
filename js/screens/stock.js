@@ -12,12 +12,14 @@ import { refreshFromStock } from '../data/shoppingRepo.js';
 import { shortage } from '../domain/product.js';
 import { formatStock } from '../domain/consumption.js';
 import { openProductSheet } from './productSheet.js';
+import { categoryHeading } from '../ui/iconPicker.js';
 import { esc } from '../lib/util.js';
 import { t } from '../lib/i18n.js';
 
 export const title = '在庫';
 
-export function mount(el) {
+/** @param {{ onListUpdated: () => void }} opts 買い物リストを更新した後に呼ぶ（リストに切り替える） */
+export function mount(el, { onListUpdated }) {
   el.innerHTML = `
     <div class="stack">
       <nav class="cat-nav" data-cat-nav hidden></nav>
@@ -50,7 +52,8 @@ export function mount(el) {
         changeStock(id, -1);
         break;
       case 'review-done':
-        reviewDone();
+        await reviewDone();
+        onListUpdated();
         break;
     }
   });
@@ -68,13 +71,13 @@ export function mount(el) {
       }
 
       const groups = groupByCategory(products, cats);
-      nav.update(groups.map((g) => ({ id: g.categoryId ?? '', name: g.name })));
+      nav.update(groups);
 
       groupsEl.innerHTML = groups
         .map(
           (g) => `
           <section data-cat="${g.categoryId ?? ''}">
-            <h2 class="section-title">${esc(t(g.name))}</h2>
+            ${categoryHeading(g)}
             <ul class="list sortable">${g.items.map((p) => rowHtml(p)).join('')}</ul>
           </section>`
         )
@@ -89,11 +92,10 @@ export function mount(el) {
   };
 }
 
-/** 見直し完了：購入済みの印をすべて外し、リストを更新して買い物リストへ移動 */
+/** 見直し完了：購入済みの印をすべて外し、リストを更新する */
 async function reviewDone() {
   await clearAllSuppression();
   const r = await refreshFromStock();
-  location.hash = '#/list';
   toast(r.added || r.updated ? t('リストを更新しました（追加 {n}品目）', { n: r.added }) : t('足りない物はありません'));
 }
 

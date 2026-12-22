@@ -14,7 +14,7 @@ import { saveBackup, currentCounts, restoreBackup, resetAll } from '../data/back
 import {
   listCategories,
   addCategory,
-  renameCategory,
+  updateCategory,
   deleteCategory,
   saveCategoryOrder,
   countProductsInCategory,
@@ -25,6 +25,12 @@ import { makeSortable, dragHandle } from '../ui/sortable.js';
 import { APP_VERSION } from '../lib/version.js';
 import { openProfileSheet, profileSummary } from './profileSheet.js';
 import { openStoresSheet } from './storesSheet.js';
+import { bindAutosave } from '../ui/autosave.js';
+import { iconPickerHtml, bindIconPickers, categoryMark, iconSvg } from '../ui/iconPicker.js';
+import { CATEGORY_ICONS } from '../ui/categoryIcons.js';
+import { colorPickerHtml, bindColorPicker } from '../ui/storeBadge.js';
+import { categoryLook } from '../domain/categoryLook.js';
+import { PALETTE_SIZE } from '../domain/kakeibo.js';
 import { START_OPTIONS, startScreen, setStartScreen } from '../ui/startScreen.js';
 import { WEEK_OPTIONS, weekStart, setWeekStart } from '../ui/weekStart.js';
 import { APP_ICONS, appIcon, setAppIcon } from '../ui/appIcon.js';
@@ -40,7 +46,11 @@ const TABLE_LABELS = {
   shoppingListItems: '買い物リスト',
   priceRecords: '価格記録',
   foodGroups: '食事グループ',
-  plans: '家計',
+  plans: '家計の予定',
+  transactions: '家計の記録',
+  fixedCosts: '固定',
+  expenseGroups: '家計のグループ',
+  expenseCategories: '家計のカテゴリ',
 };
 
 export function mount(el) {
@@ -386,49 +396,73 @@ function openCategorySheet() {
       .map(
         (c) => `<li data-id="${c.id}">
           ${dragHandle(esc(t(c.name)))}
-          <button type="button" class="row-button grow" data-edit="${c.id}" style="min-height:40px">${esc(t(c.name))}</button>
+          <button type="button" class="row-button grow" data-edit="${c.id}">
+            ${categoryMark(c)}<span class="grow">${esc(t(c.name))}</span><span class="note">›</span></button>
         </li>`
       )
       .join('');
   });
 }
 
+/** カテゴリの名前・アイコン・色（直した時点で保存する） */
 async function openCategoryEdit(cat) {
   if (!cat) return;
   const used = await countProductsInCategory(cat.id);
+  const look = categoryLook(cat);
+  let deleted = false;
   const sheet = openSheet({
-    title: t('カテゴリを編集'),
+    title: t(cat.name),
     body: `
       <form novalidate>
         <div class="field">
           <label for="f-cname">${t('カテゴリ名')}</label>
-          <input id="f-cname" name="name" class="input" value="${esc(cat.name)}" autocomplete="off">
+          <input id="f-cname" name="name" class="input" value="${esc(cat.name)}" autocomplete="off" enterkeyhint="done">
           <p class="field-error" data-error-for="name"></p>
         </div>
-        <p class="note" style="margin-top:8px">${t('このカテゴリの商品：{n}件', { n: used })}</p>
+        <div class="field">
+          <span class="label">${t('色')}</span>
+          <input type="hidden" name="colorIndex" value="${look.colorIndex}">
+          ${colorPickerHtml(look.colorIndex, PALETTE_SIZE)}
+        </div>
+        <div class="field" data-icon-field style="--swatch: var(--swatch-${look.colorIndex + 1})">
+          <span class="label">${t('アイコン')}</span>
+          ${iconPickerHtml({
+            name: 'icon',
+            items: Object.entries(CATEGORY_ICONS).map(([id, x]) => ({ id, label: t(x.label), mark: `<span class="mark">${iconSvg(id)}</span>` })),
+            selected: look.icon,
+            label: t('アイコン'),
+            compact: true,
+          })}
+        </div>
         <div class="form-actions">
-          <button type="submit" class="btn btn-primary btn-block">${t('保存')}</button>
           <button type="button" class="btn-danger-text" data-del>${t('このカテゴリを削除')}</button>
         </div>
       </form>`,
+    onClose: () => auto.flush(),
   });
   const form = sheet.el.querySelector('form');
   bindErrorClear(form);
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      await renameCategory(cat.id, formValues(form).name);
-      sheet.close();
-      toast(t('変更しました'));
-    } catch (err) {
-      if (err instanceof ValidationError) showErrors(form, err.errors);
-      else throw err;
-    }
-  });
+  bindIconPickers(form);
+  bindColorPicker(form, (i) => form.querySelector('[data-icon-field]').style.setProperty('--swatch', `var(--swatch-${i + 1})`));
+  const auto = bindAutosave(
+    form,
+    async () => {
+      if (deleted) return;
+      const v = formValues(form);
+      await updateCategory(cat.id, v);
+      sheet.el.querySelector('.sheet-header h2').textContent = v.name.trim();
+    },
+    { onEnter: () => sheet.close() }
+  );
   form.querySelector('[data-del]').addEventListener('click', async () => {
+    if (used) {
+      showErrors(form, { name: t('このカテゴリの商品が{n}件あるため削除できません', { n: used }) });
+      return;
+    }
     if (!window.confirm(t('「{name}」を削除しますか？', { name: t(cat.name) }))) return;
     try {
       await deleteCategory(cat.id);
+      deleted = true;
       sheet.close();
       toast(t('削除しました'));
     } catch (err) {

@@ -1,7 +1,6 @@
 // アプリの起動とタブ切替
 // URL の # 部分（#/list など）を見て、表示する画面を決める。
 import * as shoppingTab from './screens/shoppingTab.js';
-import * as stock from './screens/stock.js';
 import * as meals from './screens/meals.js';
 import * as kakeibo from './screens/kakeibo.js';
 import * as goals from './screens/goals.js';
@@ -22,14 +21,14 @@ import { esc } from './lib/util.js';
  *   title           … ヘッダーに出す名前
  *   mount(el)       … el の中に画面を作る。片付け用の関数を返す（任意）
  */
-const ROUTES = { budget: kakeibo, list: shoppingTab, stock, meals, goals, settings };
-/** 以前の URL でも開けるようにする（#/health → 食事、#/prices → リストタブの価格、#/stores → 設定） */
-const ALIASES = { health: 'meals', prices: 'list', stores: 'settings' };
+const ROUTES = { budget: kakeibo, list: shoppingTab, meals, goals, settings };
+/** 以前の URL でも開けるようにする（#/health → 食事、#/prices・#/stock → リストタブの価格・在庫、#/stores → 設定） */
+const ALIASES = { health: 'meals', prices: 'list', stock: 'list', stores: 'settings' };
 const DEFAULT_ROUTE = 'budget';
 
 const screenEl = document.getElementById('screen');
 const titleEl = document.getElementById('screen-title');
-const tabs = document.querySelectorAll('.tabbar a, .header-btn[data-route]');
+const tabs = document.querySelectorAll('.tabbar a');
 /** バックグラウンドからこの時間以上たって戻った時も、目標を表示する */
 const RESUME_SHOW_MS = 30 * 60 * 1000;
 
@@ -37,7 +36,7 @@ let cleanup = null;
 
 function currentRoute() {
   const raw = location.hash.replace(/^#\/?/, '').split('/')[0];
-  if (raw === 'prices') shoppingTab.setSegment(raw);
+  if (raw === 'prices' || raw === 'stock') shoppingTab.setSegment(raw);
   const key = ALIASES[raw] ?? raw;
   return key in ROUTES ? key : DEFAULT_ROUTE;
 }
@@ -92,7 +91,6 @@ async function start() {
   // index.html に書いた文字（下のタブなど）を今の言語にする
   translateStatic();
   document.querySelector('.tabbar')?.setAttribute('aria-label', t('メイン'));
-  document.getElementById('settings-btn').setAttribute('aria-label', t('設定'));
   // 同期中の端末は、開く時にログインを求められることがある（ログイン画面はシートで出す）
   // ログインを閉じてしまった時にも操作できるよう、ログインを待つ間は案内を出しておく（開けたら画面で置き換わる）
   if (SYNC) {

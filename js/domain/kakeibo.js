@@ -109,10 +109,11 @@ export function summarize(transactions, { savingsGoal = 0 } = {}) {
 /**
  * 円グラフ・一覧用のまとまり（多い順）。ratio はその種類の合計に対する割合。
  * 固定費から入った記録は、カテゴリではなく**固定費そのもの**（名前と色）でまとめる。
- * @returns {Array<{key:string, categoryId:string|null, fixedCostId:string|null,
- *                  name:string, colorIndex:number, amount:number, ratio:number}>}
+ * グループに入っているカテゴリは、グループで1つにまとめ、中のカテゴリを children に入れる。
+ * @returns {Array<{key:string, categoryId:string|null, fixedCostId:string|null, groupId:string|null,
+ *                  name:string, colorIndex:number, amount:number, ratio:number, children:Array}>}
  */
-export function byCategory(transactions, categories, fixedCosts = [], type = 'expense') {
+export function byCategory(transactions, categories, fixedCosts = [], type = 'expense', expenseGroups = []) {
   const rows = transactions.filter((t) => t.type === type);
   const total = sumAmount(rows);
   const catById = new Map(categories.map((c) => [c.id, c]));
@@ -136,9 +137,55 @@ export function byCategory(transactions, categories, fixedCosts = [], type = 'ex
     groups.set(key, g);
   }
 
-  return [...groups.values()]
-    .map((g) => ({ ...g, ratio: total ? g.amount / total : 0 }))
-    .sort((a, b) => b.amount - a.amount || a.order - b.order || a.name.localeCompare(b.name, 'ja'));
+  // カテゴリをグループにまとめる
+  const exById = new Map(expenseGroups.map((g) => [g.id, g]));
+  const out = new Map();
+  for (const row of groups.values()) {
+    const g = exById.get(catById.get(row.categoryId)?.groupId);
+    if (!g) {
+      out.set(row.key, { ...row, groupId: null, children: [] });
+      continue;
+    }
+    const key = `g:${g.id}`;
+    const top = out.get(key) ?? {
+      key,
+      categoryId: null,
+      fixedCostId: null,
+      groupId: g.id,
+      name: g.name,
+      colorIndex: g.colorIndex ?? 0,
+      order: g.sortOrder ?? 9999,
+      amount: 0,
+      children: [],
+    };
+    top.amount += row.amount;
+    top.children.push({ ...row, groupId: g.id, children: [] });
+    out.set(key, top);
+  }
+
+  const finish = (list) =>
+    list
+      .map((g) => ({ ...g, ratio: total ? g.amount / total : 0, children: finish(g.children) }))
+      .sort((a, b) => b.amount - a.amount || a.order - b.order || a.name.localeCompare(b.name, 'ja'));
+  return finish([...out.values()]);
+}
+
+/**
+ * 家計のカテゴリをグループごとに分ける（グループの並び順。グループなしは最後に必ず1つ付ける）
+ * @returns {Array<{ group: object|null, items: Array }>}
+ */
+export function groupExpenseCategories(categories, expenseGroups = []) {
+  const sorted = [...expenseGroups].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  const sections = [...sorted.map((group) => ({ group, items: [] })), { group: null, items: [] }];
+  const byId = new Map(sections.map((s) => [s.group?.id ?? null, s]));
+  for (const c of categories) (byId.get(c.groupId ?? null) ?? byId.get(null)).items.push(c);
+  return sections;
+}
+
+/** カテゴリの名前（グループに入っていれば「食費・外食」） */
+export function expenseCategoryName(category, expenseGroups = []) {
+  const g = expenseGroups.find((x) => x.id === category?.groupId);
+  return g ? `${g.name}・${category.name}` : (category?.name ?? ''); // i18n-ignore
 }
 
 /**

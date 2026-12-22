@@ -14,6 +14,8 @@ import {
   reservePeriod,
   reserveState,
   validateReserveInput,
+  expenseCategoryName,
+  groupExpenseCategories,
 } from '../js/domain/kakeibo.js';
 
 const tx = (type, amount, extra = {}) => ({ type, amount, date: '2026-11-10', categoryId: 'c1', source: 'manual', ...extra });
@@ -191,4 +193,22 @@ test('予備費から出した支出は、支出・貯金額・使えるお金�
   assert.equal(s.savings, 300000 - 200000);
   assert.equal(s.free, 100000 - 50000);
   assert.equal(summarize(rows).free, null);
+});
+
+test('グループに入っているカテゴリは、グループでまとめて中に内訳を持つ', () => {
+  const groups = [{ id: 'g', name: '食費', colorIndex: 1, sortOrder: 1 }];
+  const cats = [
+    { id: 'a', name: '必需', type: 'expense', colorIndex: 1, defaultOrder: 1, groupId: 'g' },
+    { id: 'b', name: '外食', type: 'expense', colorIndex: 2, defaultOrder: 2, groupId: 'g' },
+    { id: 'c', name: '日用品', type: 'expense', colorIndex: 3, defaultOrder: 3 },
+    { id: 'd', name: '消えたグループ', type: 'expense', colorIndex: 3, defaultOrder: 4, groupId: 'none' },
+  ];
+  const T = (categoryId, amount) => ({ type: 'expense', categoryId, amount });
+  const r = byCategory([T('a', 300), T('b', 100), T('c', 500), T('b', 100)], cats, [], 'expense', groups);
+  assert.deepEqual(r.map((x) => [x.name, x.amount, x.ratio]), [['食費', 500, 0.5], ['日用品', 500, 0.5]]);
+  assert.deepEqual(r[0].children.map((x) => [x.name, x.amount, x.ratio]), [['必需', 300, 0.3], ['外食', 200, 0.2]]);
+  assert.equal(expenseCategoryName(cats[1], groups), '食費・外食');
+  assert.equal(expenseCategoryName(cats[2], groups), '日用品');
+  // グループなしは最後。なくなったグループのカテゴリもそこに入る
+  assert.deepEqual(groupExpenseCategories(cats, groups).map((s) => [s.group?.name ?? null, s.items.map((c) => c.id)]), [['食費', ['a', 'b']], [null, ['c', 'd']]]);
 });

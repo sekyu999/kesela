@@ -15,7 +15,7 @@ import { newId } from '../lib/util.js';
 export const APP_ID = 'kesela';
 /** 以前のアプリ名（この名前のバックアップも読み込める） */
 export const OLD_APP_IDS = ['yuteli'];
-export const CURRENT_SCHEMA_VERSION = 8;
+export const CURRENT_SCHEMA_VERSION = 9;
 
 /**
  * 読み込み失敗の結果。error は日本語の文（テスト・ログ用）、
@@ -38,7 +38,16 @@ const isKind = (v) => v === 'expense' || v === 'income';
 
 /** テーブルごとの必須項目チェック。問題があれば理由を返す */
 const RULES = {
-  categories: (r) => (!isStr(r.name) ? 'name' : !isNum(r.defaultOrder) ? 'defaultOrder' : null),
+  categories: (r) =>
+    !isStr(r.name)
+      ? 'name'
+      : !isNum(r.defaultOrder)
+        ? 'defaultOrder'
+        : !isStrOrNull(r.icon)
+          ? 'icon'
+          : !isNumOrNone(r.colorIndex)
+            ? 'colorIndex'
+            : null,
   products: (r) =>
     !isStr(r.name)
       ? 'name'
@@ -77,8 +86,18 @@ const RULES = {
             : !isStrOrNull(r.url)
               ? 'url'
               : null,
+  expenseGroups: (r) =>
+    !isStr(r.name) ? 'name' : !isNumOrNone(r.colorIndex) ? 'colorIndex' : !isNum(r.sortOrder) ? 'sortOrder' : null,
   expenseCategories: (r) =>
-    !isStr(r.name) ? 'name' : !isKind(r.type) ? 'type' : !isNum(r.defaultOrder) ? 'defaultOrder' : null,
+    !isStr(r.name)
+      ? 'name'
+      : !isKind(r.type)
+        ? 'type'
+        : !isNum(r.defaultOrder)
+          ? 'defaultOrder'
+          : !isStrOrNull(r.groupId)
+            ? 'groupId'
+            : null,
   transactions: (r) =>
     !isKind(r.type)
       ? 'type'
@@ -187,6 +206,11 @@ const MIGRATIONS = {
   // 版7 → 版8：使っていない予算（budgets）をやめる
   8: (b) => {
     delete b.data.budgets;
+    return b;
+  },
+  // 版8 → 版9：家計のカテゴリのグループを追加
+  9: (b) => {
+    b.data.expenseGroups ??= [];
     return b;
   },
   // 版6 → 版7：固定費に色と12か月の金額、お店に並び順

@@ -1,17 +1,23 @@
 // カテゴリの一覧（ページ内リンク）
-// 画面にあるカテゴリを全部並べ、押すとそのカテゴリまで移動する。スクロールしても上に残り、今見ているカテゴリに色が付く。
+// 画面にあるカテゴリをアイコンで並べ、押すとそのカテゴリまで移動する。スクロールしても上に残り、今見ているカテゴリに色が付く。
+// 高さは最大2段。2段で画面の幅に収まらないほど多い時だけ、横にスクロールする
 //
 // 使い方：
 //   <nav class="cat-nav" data-cat-nav hidden></nav>  … 一覧と同じ親の中に置く（スクロール中も残すため）
 //   <section data-cat="カテゴリID">…</section>       … 移動先
-//   const nav = bindCatNav(el); nav.update([{ id, name }]); 画面を離れる時に nav.destroy()
+//   const nav = bindCatNav(el); nav.update(groupByCategory() の結果); 画面を離れる時に nav.destroy()
+import { categoryMark, showSelected } from './iconPicker.js';
 import { esc } from '../lib/util.js';
 import { t } from '../lib/i18n.js';
+
+/** これより多いと2段にする */
+const ONE_ROW_MAX = 8;
 
 export function bindCatNav(root) {
   const nav = root.querySelector('[data-cat-nav]');
   nav.setAttribute('aria-label', t('カテゴリ'));
   let key = '';
+  let shown = null; // 今色が付いているカテゴリ
   let picked = null; // 押したカテゴリ（いちばん下の方は上まで動かせないので、押した物に色を付けておく）
   let frame = 0;
 
@@ -30,6 +36,10 @@ export function bindCatNav(root) {
       if (b.dataset.jump === current) b.setAttribute('aria-current', 'true');
       else b.removeAttribute('aria-current');
     });
+    if (current !== shown) {
+      shown = current;
+      showSelected(nav, '[aria-current]', 'smooth');
+    }
   }
   const later = () => (frame ||= requestAnimationFrame(mark));
   const release = () => (picked = null);
@@ -48,12 +58,17 @@ export function bindCatNav(root) {
   window.addEventListener('wheel', release, { passive: true });
 
   return {
-    /** @param {Array<{id:string, name:string}>} cats 画面に出ているカテゴリ（1つだけなら一覧は出さない） */
+    /** @param {Array<{categoryId:string|null, name:string, icon?:string, colorIndex?:number}>} cats 画面に出ているカテゴリ（1つだけなら一覧は出さない） */
     update(cats) {
-      const next = JSON.stringify(cats.map((c) => [c.id, c.name]));
+      const next = JSON.stringify(cats.map((c) => [c.categoryId, c.name, c.icon, c.colorIndex]));
       if (next !== key) {
         key = next;
-        nav.innerHTML = cats.map((c) => `<button type="button" data-jump="${esc(c.id)}">${esc(t(c.name))}</button>`).join('');
+        shown = null;
+        // 並びは左から右へ読めるようにする（2段なら、1段目の続きが2段目）
+        nav.style.setProperty('--cols', cats.length > ONE_ROW_MAX ? Math.ceil(cats.length / 2) : Math.max(cats.length, 6));
+        nav.innerHTML = cats
+          .map((c) => `<button type="button" data-jump="${esc(c.categoryId ?? '')}">${categoryMark(c)}<span>${esc(t(c.name))}</span></button>`)
+          .join('');
         nav.hidden = cats.length < 2;
       }
       later();

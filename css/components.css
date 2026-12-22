@@ -353,9 +353,6 @@ html.sheet-open { overflow: hidden; }
 .stepper-btn:disabled { opacity: 0.35; }
 
 /* ===== 買い物リスト ===== */
-.toolbar { display: flex; align-items: center; gap: 12px; }
-.toolbar-label { flex: none; font-weight: 600; }
-.toolbar .select { flex: 1; }
 .notice-link { display: block; color: inherit; text-decoration: none; }
 .item-row { gap: 4px !important; padding-left: 4px !important; }
 .check {
@@ -764,11 +761,11 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .record-row > .row-button { flex: 1; min-width: 0; width: auto; color: inherit; font: inherit; }
 .chev { flex: none; color: var(--text-sub); font-size: calc(20px * var(--fs, 1)); line-height: 1; }
 /* 家計：月をまたいだドラッグ */
-.month-sec { border-radius: var(--radius, 12px); transition: background 0.12s, outline-color 0.12s; outline: 2px dashed transparent; outline-offset: 2px; }
-#plan-list.is-moving .month-sec { outline-color: var(--border); }
-.month-sec.drop-over { background: var(--accent-soft); outline-color: var(--accent) !important; }
+.month-sec, .cat-group { border-radius: var(--radius, 12px); transition: background 0.12s, outline-color 0.12s; outline: 2px dashed transparent; outline-offset: 2px; }
+.is-moving > [data-drop] { outline-color: var(--border); }
+.drop-over { background: var(--accent-soft); outline-color: var(--accent) !important; }
 .plan-row .drag-handle { margin-left: -6px; margin-right: -8px; touch-action: none; }
-.plan-row.move-source { opacity: 0.35; }
+.move-source { opacity: 0.35; }
 .move-ghost {
   position: fixed;
   z-index: 50;
@@ -798,15 +795,6 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .move-ghost .row-button { width: auto; } .move-ghost .plan-main { flex: 1; }
 
 /* ===== 目標（v1.6） ===== */
-/* ヘッダー右の設定ボタン */
-.header-btn {
-  flex: none; width: 44px; height: 44px; margin: 0 -10px 0 auto;
-  display: grid; place-items: center; border-radius: 50%; color: var(--text-sub);
-}
-.header-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.header-btn:active { background: var(--border); }
-.header-btn[aria-current="page"] { color: var(--accent); }
-
 /* 目標：表示したまま書き換えられる。Notion の1ページ分（20行ほど）がスクロールせずに収まるよう行間を詰める */
 .goal-tools {
   position: sticky; top: calc(var(--header-h) + var(--safe-top)); z-index: 5;
@@ -944,21 +932,30 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   padding: 8px var(--gap);
   background: var(--bg);
 }
-/* カテゴリの一覧（ページ内リンク）。全部を折り返して並べ、スクロールしても上に残す */
+/* カテゴリの一覧（ページ内リンク）。アイコンを最大2段で並べ、スクロールしても上に残す。
+   幅は均等に割り、狭くて入らない時だけ横にスクロールする */
 .cat-nav {
   position: sticky; top: calc(var(--header-h) + var(--safe-top) + var(--seg-h)); z-index: 5;
-  display: flex; flex-wrap: wrap; gap: 5px;
+  display: grid; grid-template-columns: repeat(var(--cols, 8), minmax(32px, 1fr)); gap: 4px 0;
   margin-inline: calc(var(--gap) * -1);
-  padding: 6px var(--gap) 8px;
+  padding: 4px calc(var(--gap) - 4px) 6px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
 }
+.cat-nav::-webkit-scrollbar { display: none; }
 .cat-nav button {
-  min-height: 32px; padding: 0 9px;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
-  color: var(--text); font-size: calc(15px * var(--fs)); line-height: 1.2; white-space: nowrap;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-width: 0; padding: 2px 0; border: none; background: none; color: var(--text-sub);
 }
-.cat-nav button[aria-current] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.cat-nav button > span:last-child {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 10px; line-height: 1.2;
+}
+.cat-nav .mark { width: 28px; height: 28px; }
+.cat-nav .mark svg { width: 17px; height: 17px; }
+.cat-nav button[aria-current] { color: var(--text); font-weight: 700; }
+.cat-nav button[aria-current] .mark { background: var(--swatch); color: #fff; }
 
 /* 月の切り替え */
 .month-nav { display: flex; align-items: center; gap: 8px; }
@@ -1116,9 +1113,8 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .color-swatch { width: 34px; height: 34px; border: 2px solid transparent; border-radius: 50%; }
 .color-swatch[aria-checked="true"] { border-color: var(--text); box-shadow: 0 0 0 2px var(--surface) inset; }
 
-/* 買い物リスト：最安のお店と、ここでは買わない方がいい行 */
+/* 買い物リスト：最安のお店 */
 .item-best { display: inline-flex; flex: none; gap: 3px; }
-.item-row.is-elsewhere .item-main, .item-row.is-elsewhere .item-qty { opacity: 0.45; }
 
 /* ===== v1.15 の調整 ===== */
 /* 家計簿：かんたん入力（iPhone で1画面に収まるよう余白を詰める） */
@@ -1268,9 +1264,9 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 input[type="date"]::-webkit-date-and-time-value { margin: 0; }
 /* 予定：≡・チェック・アイコンの間隔をそろえる */
 .plan-row .row-button { margin-left: -5px; }
-/* 予定：置く場所の線 */
-.plan-row.drop-above { box-shadow: inset 0 3px 0 var(--accent); }
-.plan-row.drop-below { box-shadow: inset 0 -3px 0 var(--accent); }
+/* 移動中：置く場所の線 */
+li.drop-above { box-shadow: inset 0 3px 0 var(--accent); }
+li.drop-below { box-shadow: inset 0 -3px 0 var(--accent); }
 /* 食材の提案：枠線との間隔（一覧の共通ルールより詳しく書いて優先させる） */
 .list > li.food-row { padding: 14px var(--gap) !important; gap: 14px; }
 .food-row .food-actions { gap: 8px; }
@@ -1278,3 +1274,71 @@ input[type="date"]::-webkit-date-and-time-value { margin: 0; }
 #recommendation { scroll-margin-top: calc(var(--seg-h) + 4px); }
 /* 描き直しの時は js/ui/scrollKeep.js で位置を保つ。ブラウザの自動調整と二重に動かないようにする */
 html { overflow-anchor: none; }
+
+/* ===== v1.23 ===== */
+/* 丸いアイコン（カテゴリ・お店）。普段は淡い色、選んだ時に濃い色 */
+.mark {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: color-mix(in srgb, var(--swatch) 15%, var(--surface)); color: var(--swatch);
+}
+.mark svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mark.is-solid { background: var(--swatch); color: #fff; font-size: 17px; font-weight: 700; line-height: 1; }
+.mark.is-none { border: 2px dashed var(--border); background: none; }
+.cat-title { display: flex; align-items: center; gap: 6px; }
+.cat-title .mark { width: 22px; height: 22px; }
+.cat-title .mark svg { width: 14px; height: 14px; }
+.row-button > .mark { width: 30px; height: 30px; }
+.row-button > .mark svg { width: 18px; height: 18px; }
+
+/* アイコンを横に並べて選ぶ。端まで使い、続きがあることが見えるようにする */
+.icon-picker {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 58px; gap: 8px 2px; justify-content: start;
+  margin: 0 calc(var(--gap) * -1); padding: 5px calc(var(--gap) - 6px);
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.icon-picker::-webkit-scrollbar { display: none; }
+.icon-picker.is-two { grid-template-rows: repeat(2, auto); }
+.icon-picker button {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  min-width: 0; padding: 0; border: none; background: none; color: var(--text-sub);
+}
+.icon-picker .pick-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.3; }
+.icon-picker button[aria-checked="true"] { color: var(--text); font-weight: 700; }
+.icon-picker button[aria-checked="true"] .mark { background: var(--swatch); color: #fff; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.icon-picker button[aria-checked="true"] .mark.is-none { background: var(--border); }
+.icon-picker.is-compact { grid-auto-columns: 48px; }
+
+/* 家計のカテゴリ：グループごとの行（記録） */
+.chip-groups { display: grid; gap: 8px; }
+.quick-form .chip-groups { margin-top: 10px; gap: 6px; }
+.quick-form .chip-groups .chip-grid { margin-top: 0; }
+.chip-group { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: 6px; align-items: start; }
+.chip-group-name {
+  display: flex; align-items: center; min-height: 32px; overflow-wrap: anywhere;
+  font-size: var(--fz-sub); font-weight: 700; line-height: 1.25; color: var(--text-sub);
+}
+.tx-form .chip-group-name { min-height: 40px; }
+/* グループを選ぶチップ */
+.chip-radio { position: relative; margin: 0 !important; cursor: pointer; }
+.chip-radio input { position: absolute; opacity: 0; pointer-events: none; }
+.chip-radio span {
+  display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px;
+  border: 1px solid var(--border); border-radius: 19px; background: var(--surface); font-weight: 400;
+}
+.chip-radio input:checked + span { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.chip-radio input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* 家計のカテゴリの管理 */
+.cat-group + .cat-group { margin-top: 18px; }
+.cat-group-head { display: flex; align-items: center; gap: 4px; min-height: 44px; font-size: var(--fz-row); }
+.cat-group-head .row-button { flex: 1; min-width: 0; width: auto; gap: 8px; font-weight: 700; }
+.cat-group-head .drag-handle { margin-left: 0; }
+.cat-group .cat-list { margin-left: 18px; }
+.cat-group:only-child .cat-list { margin-left: 0; }
+.cat-group .cat-list:empty { min-height: 40px; border-style: dashed; background: none; }
+.kb-dot.is-group { width: 14px; height: 14px; border-radius: 4px; }
+.is-sorting > .cat-group { transition: transform 0.15s; }
+.is-sorting > .cat-group.dragging { transition: none; position: relative; z-index: 2; background: var(--surface); box-shadow: 0 6px 18px rgb(0 0 0 / 0.18); }
+/* 円グラフの凡例：グループの中のカテゴリ */
+.kb-legend-cols .kb-legend li:has(> .kb-legend-children) { display: block; }
+.kb-legend-children { margin: 0 0 4px 5px !important; padding-left: 10px; border-left: 2px solid var(--border); }
+.kb-legend-children .kb-legend-row { padding: 3px 0; }

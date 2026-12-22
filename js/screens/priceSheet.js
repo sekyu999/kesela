@@ -4,6 +4,7 @@
 import { openSheet } from '../ui/sheet.js';
 import { bindErrorClear, showErrors, formValues } from '../ui/form.js';
 import { bindAutosave } from '../ui/autosave.js';
+import { categoryPickerHtml, storePickerHtml, bindIconPickers, showSelected } from '../ui/iconPicker.js';
 import { bindSuggest } from '../ui/suggest.js';
 import { toast } from '../ui/toast.js';
 import { listProducts, getProduct, createProduct, ValidationError } from '../data/productRepo.js';
@@ -33,7 +34,8 @@ export async function openPriceSheet(preset = {}) {
     listAllRecords(),
   ]);
   // メモの候補は、これまでに自分が書いたメモから（新しい順）
-  const memoSuggestions = [...new Set([...allRecords].sort(newestFirst).map((r) => r.memo).filter(Boolean))].slice(0, 20);
+  const recent = [...allRecords].sort(newestFirst);
+  const memoSuggestions = [...new Set(recent.map((r) => r.memo).filter(Boolean))].slice(0, 20);
 
   if (stores.length === 0) {
     // お店が1つもない時は、その場で足してから続ける
@@ -42,7 +44,9 @@ export async function openPriceSheet(preset = {}) {
   }
 
   const productId = editing?.productId ?? preset.productId ?? '';
-  const storeId = editing?.storeId ?? preset.storeId ?? stores[0].id;
+  // 初めに選んでおくお店は、最後に価格を記録したお店（同じお店の分を続けて入れることが多いため）
+  const lastStore = recent.find((r) => stores.some((s) => s.id === r.storeId))?.storeId;
+  const storeId = editing?.storeId ?? preset.storeId ?? lastStore ?? stores[0].id;
   const product = productId ? await getProduct(productId) : null;
 
   const body = `
@@ -63,26 +67,11 @@ export async function openPriceSheet(preset = {}) {
         product
           ? ''
           : `<div data-new-product hidden>
-               <div class="field">
-                 <label for="f-newCategoryId">${t('カテゴリ')}</label>
-                 <select id="f-newCategoryId" name="newCategoryId" class="select">
-                   <option value="">${t('選んでください')}</option>
-                   ${categories
-                     .map((c) => `<option value="${c.id}" ${c.id === preset.categoryId ? 'selected' : ''}>${esc(t(c.name))}</option>`)
-                     .join('')}
-                 </select>
-                 <p class="field-error" data-error-for="newCategoryId"></p>
-               </div>
+               ${categoryPickerHtml(categories, preset.categoryId, { name: 'newCategoryId' })}
              </div>`
       }
 
-      <div class="field">
-        <label for="f-storeId">${t('店舗')}</label>
-        <select id="f-storeId" name="storeId" class="select">
-          ${stores.map((s) => `<option value="${s.id}" ${s.id === storeId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
-        </select>
-        <p class="field-error" data-error-for="storeId"></p>
-      </div>
+      ${storePickerHtml(stores, storeId)}
 
       <div class="field">
         <label for="f-price">${t('金額（税込）')}</label>
@@ -126,6 +115,7 @@ export async function openPriceSheet(preset = {}) {
   const sheet = openSheet({ title, body, onClose: () => auto?.flush() });
   const form = sheet.el.querySelector('form');
   bindErrorClear(form);
+  bindIconPickers(form);
 
   const field = (name) => form.elements.namedItem(name);
   const nameInput = field('productName');
@@ -165,7 +155,10 @@ export async function openPriceSheet(preset = {}) {
       field('packageContent').value = p.packageContent ?? '';
       field('packageContentUnit').value = p.packageContentUnit ?? 'g';
     }
-    if (newBox) newBox.hidden = !nameInput.value.trim() || !!p;
+    if (newBox) {
+      newBox.hidden = !nameInput.value.trim() || !!p;
+      if (!newBox.hidden) showSelected(newBox.querySelector('[data-icon-picker]')); // 隠れている間は位置を合わせられないため
+    }
   }
   nameInput?.addEventListener('input', syncProduct);
   syncProduct();

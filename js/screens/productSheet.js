@@ -2,6 +2,7 @@
 // 項目：基本（名前・カテゴリ・現在・目標）／内容量／毎日の量（朝昼晩）／栄養データ
 import { openSheet } from '../ui/sheet.js';
 import { stepperField, bindSteppers, bindErrorClear, clearError, showErrors, formValues } from '../ui/form.js';
+import { categoryPickerHtml, bindIconPickers } from '../ui/iconPicker.js';
 import { toast } from '../ui/toast.js';
 import { listCategories } from '../data/categoryRepo.js';
 import {
@@ -49,16 +50,7 @@ export async function openProductSheet(id, defaults = {}) {
         <p class="field-error" data-error-for="name"></p>
       </div>
 
-      <div class="field">
-        <label for="f-categoryId">${t('カテゴリ')}</label>
-        <select id="f-categoryId" name="categoryId" class="select">
-          <option value="">${t('選んでください')}</option>
-          ${categories
-            .map((x) => `<option value="${x.id}" ${x.id === v.categoryId ? 'selected' : ''}>${esc(t(x.name))}</option>`)
-            .join('')}
-        </select>
-        <p class="field-error" data-error-for="categoryId"></p>
-      </div>
+      ${categoryPickerHtml(categories, v.categoryId)}
 
       <div class="field">
         <label class="check-row"><input type="checkbox" name="trackStock" value="1" ${v.trackStock === false ? '' : 'checked'}>${t('在庫を管理する')}</label>
@@ -126,6 +118,7 @@ export async function openProductSheet(id, defaults = {}) {
   const sheet = openSheet({ title: t(product ? '商品を編集' : '商品を登録'), body });
   const form = sheet.el.querySelector('form');
   bindSteppers(form);
+  bindIconPickers(form);
   bindErrorClear(form);
 
   const el = (n) => form.elements.namedItem(n);

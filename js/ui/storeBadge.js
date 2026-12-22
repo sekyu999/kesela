@@ -39,3 +39,19 @@ export function storeDotsHtml(stores) {
     .map((s) => `<i style="background:var(--swatch-${(s.colorIndex ?? 0) + 1})"></i>`)
     .join('')}</span><span class="visually-hidden">${esc(stores.map((s) => s.name).join(' / '))}</span>`;
 }
+
+/**
+ * 色を選ぶボタンを、フォームの hidden（name="colorIndex"）とつなぐ
+ * @param {(index:number) => void} [onChange]
+ */
+export function bindColorPicker(form, onChange) {
+  const input = form.elements.namedItem('colorIndex');
+  form.querySelector('.color-pick').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-color]');
+    if (!b) return;
+    input.value = b.dataset.color;
+    form.querySelectorAll('[data-color]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    onChange?.(Number(b.dataset.color));
+  });
+}

@@ -63,7 +63,7 @@ test('版1のバックアップは最新の版に変換して読み込める', (
   delete b.settings;
   const r = parseBackup(JSON.stringify(b));
   assert.equal(r.ok, true);
-  assert.equal(r.backup.schemaVersion, 8);
+  assert.equal(r.backup.schemaVersion, 9);
   assert.deepEqual(r.backup.data.plans, []);
   assert.equal(r.backup.data.budgets, undefined); // 版8 で予算はやめた
   assert.deepEqual(r.backup.data.foodGroups, []);

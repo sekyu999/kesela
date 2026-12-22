@@ -230,4 +230,16 @@ export default {
   '固定を追加': 'Add fixed item',
   '毎月 {each}': '{each} a month',
   '記録 {n}件': '{n} records',
+  // ---- v1.23 ----
+  '＋ カテゴリ': '+ Category',
+  'グループなし': 'No group',
+  '{name}にカテゴリを追加': 'Add a category to {name}',
+  'グループ': 'Group',
+  'グループを追加': 'Add group',
+  'カテゴリを追加': 'Add category',
+  'グループ「{name}」を削除しますか？（中のカテゴリと記録は残ります）': 'Delete group “{name}”? (Its categories and records are kept)',
+  'グループ名を入力してください': 'Enter a group name',
+  '同じ名前のグループがすでにあります': 'A group with this name already exists',
+  'このカテゴリの記録が{n}件あるため削除できません': 'Can’t delete: records still use it ({n})',
+  'このカテゴリの固定費が{n}件あるため削除できません': 'Can’t delete: fixed costs still use it ({n})',
 };
