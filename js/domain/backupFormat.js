@@ -44,15 +44,13 @@ const RULES = {
       ? 'name'
       : !isStrOrNull(r.categoryId)
         ? 'categoryId'
-        : !isStr(r.inventoryUnit)
-          ? 'inventoryUnit'
-          : !isAmount(r.currentStock)
-            ? 'currentStock'
-            : !isCount(r.targetStock)
-              ? 'targetStock'
-              : !isBoolOrNone(r.trackStock)
-                ? 'trackStock'
-                : null,
+        : !isAmount(r.currentStock)
+          ? 'currentStock'
+          : !isCount(r.targetStock)
+            ? 'targetStock'
+            : !isBoolOrNone(r.trackStock)
+              ? 'trackStock'
+              : null,
   stores: (r) =>
     !isStr(r.name) ? 'name' : !isNumOrNone(r.colorIndex) ? 'colorIndex' : !isNumOrNone(r.sortOrder) ? 'sortOrder' : null,
   storeShelfOrders: (r) =>

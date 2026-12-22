@@ -19,11 +19,8 @@
   <meta name="apple-mobile-web-app-title" content="KESELA">
 
   <script>
-    // 文字の大きさ（設定画面で変更）を、表示の前に反映する
-    // テーマも同じく表示の前に反映する
+    // 選んだアプリのアイコンを、表示の前に反映する
     try {
-      var fs = Number(localStorage.getItem('yuteli.fontScale')); if (fs > 0) document.documentElement.style.setProperty('--fs', String(Math.min(fs, 0.94)));
-      var th = localStorage.getItem('yuteli.theme'); if (th) document.documentElement.setAttribute('data-theme', th);
       var ic = localStorage.getItem('yuteli.appIcon');
       if (ic === 'b' || ic === 'c') {
         document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]').forEach(function (l) {
@@ -34,7 +31,6 @@
   </script>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
-  <link rel="stylesheet" href="css/themes.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>

@@ -1,5 +1,5 @@
-// 買い物リストのタブ：上のセグメントで「リスト」「価格」「お店」を切り替える
-// 買い物に関わるもの（買う物・いくらか・どこで）を1つのタブにまとめる（v1.18）
+// 買い物リストのタブ：上のセグメントで「リスト」「価格」を切り替える
+// お店の追加・編集は設定にある（v1.22）
 import * as shopping from './shopping.js';
 import * as prices from './prices.js';
 import { t } from '../lib/i18n.js';
@@ -9,13 +9,12 @@ export const title = '買い物';
 const SEGMENTS = [
   { key: 'list', label: 'リスト' },
   { key: 'prices', label: '価格' },
-  { key: 'stores', label: 'お店' },
 ];
 
 /** 画面を離れても覚えておく。開いた時はいちばん左から */
 let segment = SEGMENTS[0].key;
 
-/** ほかの画面や URL（#/prices）から切り替える */
+/** URL（#/prices）から切り替える */
 export function setSegment(key) {
   if (SEGMENTS.some((s) => s.key === key)) segment = key;
 }
@@ -43,8 +42,7 @@ export function mount(el) {
     el.querySelectorAll('[data-seg]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.seg === segment)));
     const box = document.createElement('div');
     view.replaceChildren(box);
-    stop =
-      (segment === 'prices' ? prices.mountCompare(box) : segment === 'stores' ? prices.mountStores(box) : shopping.mount(box)) ?? null;
+    stop = (segment === 'prices' ? prices : shopping).mount(box) ?? null;
   }
 
   el.addEventListener('click', (e) => {

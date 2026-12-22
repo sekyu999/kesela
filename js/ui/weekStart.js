@@ -2,22 +2,22 @@
 const KEY = 'yuteli.weekStart';
 
 export const WEEK_OPTIONS = [
-  { key: 'sun', label: '日曜' },
   { key: 'mon', label: '月曜' },
+  { key: 'sun', label: '日曜' },
 ];
 
-/** 週の始まりの曜日番号（0＝日曜、1＝月曜） */
+/** 週の始まりの曜日番号（0＝日曜、1＝月曜）。初期値は月曜 */
 export function weekStart() {
   try {
-    return localStorage.getItem(KEY) === 'mon' ? 1 : 0;
+    return localStorage.getItem(KEY) === 'sun' ? 0 : 1;
   } catch {
-    return 0;
+    return 1;
   }
 }
 
 export function setWeekStart(key) {
   try {
-    localStorage.setItem(KEY, key === 'mon' ? 'mon' : 'sun');
+    localStorage.setItem(KEY, key === 'sun' ? 'sun' : 'mon');
   } catch {
     /* 保存できなくても動作には影響しない */
   }

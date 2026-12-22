@@ -1,14 +1,11 @@
 // ⑤ 設定・バックアップ
-// ・文字の大きさ、からだの情報
+// ・お店・カテゴリの管理、からだの情報
 // ・バックアップの保存／復元（復元前に確認画面）
-// ・カテゴリの管理
 // ・すべてのデータの初期化
 import { watch } from '../ui/live.js';
 import { openSheet } from '../ui/sheet.js';
 import { showErrors, bindErrorClear, formValues } from '../ui/form.js';
 import { toast } from '../ui/toast.js';
-import { FONT_LEVELS, getFontScale, setFontScale, getTheme, setTheme } from '../ui/fontSize.js';
-import { THEMES } from '../ui/themeList.js';
 import { getMeta, META } from '../data/metaRepo.js';
 import { SYNC } from '../data/db.js';
 import { syncAvailable, setSyncEnabled } from '../data/syncConfig.js';
@@ -27,6 +24,7 @@ import { parseBackup, BACKUP_TABLES } from '../domain/backupFormat.js';
 import { makeSortable, dragHandle } from '../ui/sortable.js';
 import { APP_VERSION } from '../lib/version.js';
 import { openProfileSheet, profileSummary } from './profileSheet.js';
+import { openStoresSheet } from './storesSheet.js';
 import { START_OPTIONS, startScreen, setStartScreen } from '../ui/startScreen.js';
 import { WEEK_OPTIONS, weekStart, setWeekStart } from '../ui/weekStart.js';
 import { APP_ICONS, appIcon, setAppIcon } from '../ui/appIcon.js';
@@ -39,7 +37,6 @@ const TABLE_LABELS = {
   categories: 'カテゴリ',
   products: '商品',
   stores: '店舗',
-  storeShelfOrders: 'カテゴリの順番',
   shoppingListItems: '買い物リスト',
   priceRecords: '価格記録',
   foodGroups: '食事グループ',
@@ -60,7 +57,6 @@ export function mount(el) {
           <button type="button" class="btn btn-block" data-action="restore">${t('バックアップから復元')}</button>
           <input type="file" id="restore-file" accept="application/json,.json" hidden>
         </div>
-        <p class="note" style="margin-top:8px">${t('「"ファイル"に保存」で iCloud Drive などへ')}</p>
       </section>
 
       <section>
@@ -70,7 +66,6 @@ export function mount(el) {
             (o) => `<button type="button" role="radio" data-start="${o.key}" aria-checked="false">${t(o.label)}</button>`
           ).join('')}
         </div>
-        <p class="note" style="margin-top:6px">${t('「目標」にすると、閉じずに30分以上ほかのアプリにいて戻った時も目標を表示します')}</p>
       </section>
 
       <section>
@@ -82,7 +77,7 @@ export function mount(el) {
 
       <section>
         <h2 class="section-title">${t('言語')}</h2>
-        <div class="segmented font-levels lang-options" role="radiogroup" aria-label="${t('言語')}">
+        <div class="segmented lang-options" role="radiogroup" aria-label="${t('言語')}">
           ${LANG_OPTIONS.map(
             (o) => `<button type="button" role="radio" data-lang="${o.key}"${
               o.title ? ` title="${esc(t(o.title))}" aria-label="${esc(t(o.title))}"` : ` lang="${o.key}"`
@@ -100,27 +95,6 @@ export function mount(el) {
             </button>`
           ).join('')}
         </div>
-        <p class="note" style="margin-top:6px">${t('ホーム画面のアイコンは、一度消してから追加し直すと変わります')}</p>
-      </section>
-
-      <section>
-        <h2 class="section-title">${t('テーマ')}</h2>
-        <div class="theme-grid" role="radiogroup">
-          <button type="button" role="radio" data-theme-key="" class="theme-swatch theme-auto"><span class="sw"><i style="background:#f6f5f1"></i><i style="background:#1b1c1a"></i></span><span class="th-name">${t('自動')}</span></button>
-          ${THEMES.map(
-            (th) => `<button type="button" role="radio" data-theme-key="${th.key}" class="theme-swatch">
-              <span class="sw" style="background:${th.bg}"><i style="background:${th.accent}"></i><i style="background:${th.surface}"></i></span><span class="th-name">${esc(t(th.label))}</span></button>`
-          ).join('')}
-        </div>
-      </section>
-
-      <section>
-        <h2 class="section-title">${t('文字の大きさ')}</h2>
-        <div class="segmented font-levels" role="radiogroup" data-font-levels>
-          ${FONT_LEVELS.map(
-            (f, i) => `<button type="button" role="radio" data-font="${f.scale}" aria-label="${esc(t(f.label))}" style="font-size:${13 + i * 2.5}px">${t('あ')}</button>`
-          ).join('')}
-        </div>
       </section>
 
       <section>
@@ -132,10 +106,12 @@ export function mount(el) {
       </section>
 
       <section>
-        <h2 class="section-title">${t('カテゴリ')}</h2>
+        <h2 class="section-title">${t('買い物')}</h2>
         <ul class="list">
+          <li><button type="button" class="row-button" data-action="stores">
+            <span class="grow">${t('お店')}</span><span class="note">›</span></button></li>
           <li><button type="button" class="row-button" data-action="categories">
-            <span class="grow">${t('追加・名前変更・並び順')}</span><span class="note">›</span></button></li>
+            <span class="grow">${t('カテゴリ')}</span><span class="note">›</span></button></li>
         </ul>
       </section>
 
@@ -158,116 +134,21 @@ export function mount(el) {
     if (b && b.dataset.lang !== pref) setLangPref(b.dataset.lang);
   });
 
-  // ---- 文字の大きさ ----
-  const markFont = () =>
-    el.querySelectorAll('[data-font]').forEach((b) =>
-      b.setAttribute('aria-checked', String(Number(b.dataset.font) === getFontScale()))
+  // ---- 起動時の画面・カレンダーの始まり・アプリのアイコン（どれも1つを選ぶボタン） ----
+  const bindChoice = (attr, current, save) => {
+    const buttons = [...el.querySelectorAll(`[data-${attr}]`)];
+    const mark = () => buttons.forEach((b) => b.setAttribute('aria-checked', String(b.dataset[attr] === current())));
+    buttons.forEach((b) =>
+      b.addEventListener('click', () => {
+        save(b.dataset[attr]);
+        mark();
+      })
     );
-  el.querySelector('[data-font-levels]').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-font]');
-    if (!b) return;
-    setFontScale(Number(b.dataset.font));
-    markFont();
-  });
-  markFont();
-
-  // ---- 起動時の画面 ----
-  const markStart = () =>
-    el.querySelectorAll('[data-start]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.start === startScreen())));
-  el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-start]');
-    if (!b) return;
-    setStartScreen(b.dataset.start);
-    markStart();
-
-  // ---- カレンダーの始まり ----
-  const markWeek = () =>
-    el.querySelectorAll('[data-week]').forEach((b) =>
-      b.setAttribute('aria-checked', String((b.dataset.week === 'mon' ? 1 : 0) === weekStart()))
-    );
-  el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-week]');
-    if (!b) return;
-    setWeekStart(b.dataset.week);
-    markWeek();
-
-  // ---- アプリのアイコン ----
-  const markIcon = () =>
-    el.querySelectorAll('[data-appicon]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.appicon === appIcon())));
-  el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-appicon]');
-    if (!b) return;
-    setAppIcon(b.dataset.appicon);
-    markIcon();
-  });
-  markIcon();
-  });
-  markWeek();
-
-  // ---- アプリのアイコン ----
-  const markIcon = () =>
-    el.querySelectorAll('[data-appicon]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.appicon === appIcon())));
-  el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-appicon]');
-    if (!b) return;
-    setAppIcon(b.dataset.appicon);
-    markIcon();
-  });
-  markIcon();
-  });
-  markStart();
-
-  // ---- カレンダーの始まり ----
-  const markWeek = () =>
-    el.querySelectorAll('[data-week]').forEach((b) =>
-      b.setAttribute('aria-checked', String((b.dataset.week === 'mon' ? 1 : 0) === weekStart()))
-    );
-  el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-week]');
-    if (!b) return;
-    setWeekStart(b.dataset.week);
-    markWeek();
-
-  // ---- アプリのアイコン ----
-  const markIcon = () =>
-    el.querySelectorAll('[data-appicon]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.appicon === appIcon())));
-  el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-appicon]');
-    if (!b) return;
-    setAppIcon(b.dataset.appicon);
-    markIcon();
-  });
-  markIcon();
-  });
-  markWeek();
-
-  // ---- アプリのアイコン ----
-  const markIcon = () =>
-    el.querySelectorAll('[data-appicon]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.appicon === appIcon())));
-  el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-appicon]');
-    if (!b) return;
-    setAppIcon(b.dataset.appicon);
-    markIcon();
-  });
-  markIcon();
-
-  // ---- テーマ ----
-  const markTheme = () =>
-    el.querySelectorAll('[data-theme-key]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themeKey === getTheme())));
-  el.querySelector('.theme-grid').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-theme-key]');
-    if (!b) return;
-    setTheme(b.dataset.themeKey);
-    markTheme();
-  });
-  markTheme();
-  // 選んでいるテーマが見えるように、横スクロールの位置を合わせる
-  requestAnimationFrame(() => {
-    const grid = el.querySelector('.theme-grid');
-    const cur = grid.querySelector('[aria-checked="true"]');
-    if (cur && cur.offsetLeft + cur.offsetWidth > grid.clientWidth) grid.scrollLeft = cur.offsetLeft - grid.clientWidth / 2 + cur.offsetWidth / 2;
-  });
+    mark();
+  };
+  bindChoice('start', startScreen, setStartScreen);
+  bindChoice('week', () => (weekStart() === 1 ? 'mon' : 'sun'), setWeekStart);
+  bindChoice('appicon', appIcon, setAppIcon);
 
   // ---- 操作 ----
   const fileInput = el.querySelector('#restore-file');
@@ -292,6 +173,9 @@ export function mount(el) {
         break;
       case 'restore':
         fileInput.click();
+        break;
+      case 'stores':
+        openStoresSheet();
         break;
       case 'categories':
         openCategorySheet();
@@ -346,8 +230,7 @@ function syncSectionHtml() {
     return `
       <section>
         <h2 class="section-title">${t('同期')}</h2>
-        <p class="note">${t('iPhone・iPad・パソコンで同じデータを使えます（無料）')}</p>
-        <div class="form-actions" style="margin-top:8px">
+        <div class="form-actions" style="margin-top:0">
           <button type="button" class="btn btn-primary btn-block" data-action="sync-start">${t('同期を始める')}</button>
         </div>
       </section>`;
@@ -394,12 +277,9 @@ function openSyncStart() {
     title: t('同期を始める'),
     body: `
       <ul class="tips">
-        <li>${t('メールアドレスでログインします（パスワードは不要。メールに届くコードを入力）')}</li>
         <li>${t('クラウドにまだデータがなければ、この端末のデータをクラウドへ移します')}</li>
         <li>${t('2台目からは、クラウドのデータを使います。この端末の今のデータは消えずに残り、同期をやめると戻ります')}</li>
-        <li>${t('テーマ・文字の大きさ・言語は、今までどおり端末ごとの設定です')}</li>
       </ul>
-      <p class="note" style="margin-top:8px">${t('念のため、先にバックアップを保存しておくと安心です')}</p>
       <div class="form-actions">
         <button type="button" class="btn btn-block" data-backup-first>${t('先に今のデータをバックアップ')}</button>
         <button type="button" class="btn btn-primary btn-block" data-start>${t('ログインして同期を始める')}</button>
@@ -431,7 +311,7 @@ async function openRestoreConfirm(result, fileName) {
       <table class="compare-table">
         <thead><tr><th></th><th>${t('今のデータ')}</th><th>${t('バックアップ')}</th></tr></thead>
         <tbody>
-          ${BACKUP_TABLES.map(
+          ${BACKUP_TABLES.filter((name) => TABLE_LABELS[name]).map(
             (name) => `<tr><th>${t(TABLE_LABELS[name] ?? name)}</th><td>${now[name] ?? 0}</td><td>${result.counts[name]}</td></tr>`
           ).join('')}
         </tbody>

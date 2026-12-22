@@ -17,14 +17,11 @@ import { weekDays, weekStart } from '../ui/weekStart.js';
 import * as budget from './budget.js';
 import { openTransactionSheet, quickFormHtml, bindQuickForm } from './kakeiboSheet.js';
 import { openSavingsGoalSheet, openCategoryList, openFixedCostList, openReserveSheet } from './kakeiboSettings.js';
+import { PEN_ICON } from '../ui/icons.js';
 import { todayLocal, esc } from '../lib/util.js';
 import { t, money, monthText, dateShort } from '../lib/i18n.js';
 
 export const title = '家計';
-
-/** 編集の鉛筆（カテゴリの編集と同じ形） */
-const PEN_ICON =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
 
 const SEGMENTS = [
   { key: 'input', label: '記録' },
@@ -119,13 +116,10 @@ function mountInput(el) {
   let catKey = null;
   let quick = null;
 
-  el.innerHTML = `
-    <div class="kb-quick" data-quick></div>
-    <button type="button" class="btn btn-block btn-small kb-fixed-link" data-action="fixed">${t('固定費・固定収入')}</button>`;
+  el.innerHTML = `<div class="kb-quick" data-quick></div>`;
   const quickEl = el.querySelector('[data-quick]');
 
   el.addEventListener('click', (e) => {
-    if (e.target.closest('[data-action="fixed"]')) openFixedCostList(thisMonth());
     if (e.target.closest('[data-cat-edit-all]')) openCategoryList();
   });
 
@@ -185,12 +179,6 @@ function mountMonth(el) {
     const s = summarize(rows, { savingsGoal: resolveSavingsGoal(savingsGoal, viewMonth) });
     // 円グラフ・内訳は、予備費から出した分を外した「ふだんの支出」で見る
     const normalRows = rows.filter((r) => !r.reserve);
-    // 左＝変動費だけ（何に使ったかが分かる）、右＝固定費も入れた全体
-    const varCats = byCategory(
-      normalRows.filter((r) => !r.fixedCostId),
-      categories,
-      fixedCosts
-    );
     const allCats = byCategory(normalRows, categories, fixedCosts);
     state.allCats = allCats;
 
@@ -208,10 +196,9 @@ function mountMonth(el) {
           </ul>
           ${freeHtml(s)}
         </section>
-        ${allCats.length ? donutsHtml(varCats, allCats, s) : ''}
+        ${donutHtml(allCats, s)}
         ${reserveHtml(rs, categories, fixedCosts)}
         ${yearHtml(state.yearRows)}
-        <button type="button" class="btn btn-block" data-action="fixed">${t('固定費・固定収入')}</button>
       </div>`;
   }
 
@@ -240,13 +227,13 @@ function mountMonth(el) {
   return () => stop?.();
 }
 
-/** 「今月自由に使えるお金」。貯金目標・収入が未設定の時は案内を出す */
+/** 「自由に使えるお金」。収入・貯金目標が未設定の時は、設定するボタンを出す */
 function freeHtml(s) {
   if (!s.hasIncome) {
-    return `<p class="notice kb-notice">${t('今月の収入がまだ記録されていません。給与を「固定収入」として登録してください。')}</p>`;
+    return `<button type="button" class="btn btn-block btn-small kb-setup" data-action="fixed">${t('固定収入を登録')}</button>`;
   }
   if (s.free === null) {
-    return `<p class="notice kb-notice">${t('上の「貯金目標」を決めると、今月自由に使えるお金が出せます。')}</p>`;
+    return `<button type="button" class="btn btn-block btn-small kb-setup" data-action="goal">${t('貯金目標を決める')}</button>`;
   }
   // 帯は「固定費を除いた支出（変動費）÷ 使える枠」。固定費は月初にまとめて記録されるため、
   // 入れてしまうと月初から帯がほぼ埋まってしまう
@@ -263,13 +250,11 @@ function freeHtml(s) {
 /**
  * 予備費：ふだんの家計とは別に使ってよいお金。
  * 「4か月に10万円」なら、その4か月の間は月が変わっても同じ枠・同じ記録を出す。
- * 未設定なら設定への案内だけ出す
+ * 未設定なら設定のボタンだけ出す
  */
 function reserveHtml(rs, categories = [], fixedCosts = []) {
   if (!rs) {
-    return `<section class="card"><p class="kb-free-note kb-reserve-empty">
-      <button type="button" class="btn btn-small" data-action="reserve">${t('予備費を設定')}</button>
-      ${t('ふだんの家計とは別に使ってよいお金を決められます。')}</p></section>`;
+    return `<button type="button" class="btn btn-block" data-action="reserve">${t('予備費を設定')}</button>`;
   }
   const catById = new Map(categories.map((c) => [c.id, c]));
   const fxById = new Map(fixedCosts.map((f) => [f.id, f]));
@@ -317,7 +302,7 @@ function dotStyle(row) {
     : `background:${c}`;
 }
 
-/** 1つ分の円グラフ（名前を輪の中に出す） */
+/** 円グラフ（名前を輪の中に出す） */
 function donutSvg(rows, label) {
   const slices = donutSlices(rows);
   // 半径 15.9155 の円は一周がちょうど 100。長さをそのまま割合（％）として使える
@@ -338,21 +323,18 @@ function donutSvg(rows, label) {
       return `<text class="kb-slice-label" x="${(21 + Math.cos(mid) * R).toFixed(2)}" y="${(21 + Math.sin(mid) * R).toFixed(2)}">${esc(s.name)}</text>`;
     })
     .join('');
-  return `<figure class="kb-donut-one">
-    <svg class="kb-donut" viewBox="0 0 42 42" role="img" aria-label="${esc(label)}">
+  return `<svg class="kb-donut" viewBox="0 0 42 42" role="img" aria-label="${esc(label)}">
       <g transform="rotate(-90 21 21)">
         <circle cx="21" cy="21" r="${R}" fill="none" stroke="var(--border)" stroke-width="10"></circle>
         ${ring}
       </g>
       ${labels}
-    </svg>
-    <figcaption>${esc(label)}</figcaption>
-  </figure>`;
+    </svg>`;
 }
 
-/** 何に使ったか：変動費だけと、固定費も入れた全体を横に並べる */
-function donutsHtml(varCats, allCats, s) {
-  // 左＝固定費以外の支出、右＝固定費。同じ色でも斜線の有無で見分けられる
+/** 何に使ったか。固定費は、見出しの鉛筆から登録・編集する */
+function donutHtml(allCats, s) {
+  // 凡例の左＝固定費以外の支出、右＝固定費。同じ色でも斜線の有無で見分けられる
   const variable = allCats.filter((c) => !c.fixedCostId);
   const fixedRows = allCats.filter((c) => c.fixedCostId);
   const fixedTotal = s.expense - s.variable;
@@ -367,8 +349,8 @@ function donutsHtml(varCats, allCats, s) {
     </button>
   </li>`;
 
-  const col = (label, list, total) => `<div class="kb-legend-col">
-    <h3 class="kb-legend-head"><span>${label}</span><strong>${money(total)}</strong></h3>
+  const col = (label, list, total, edit = '') => `<div class="kb-legend-col">
+    <h3 class="kb-legend-head"><span>${label}${edit}</span><strong>${money(total)}</strong></h3>
     ${list.length ? `<ul class="kb-legend">${list.map(item).join('')}</ul>` : `<p class="note">${t('なし')}</p>`}
   </div>`;
 
@@ -378,13 +360,15 @@ function donutsHtml(varCats, allCats, s) {
         <line x1="0" y1="0" x2="0" y2="2" stroke="#fff" stroke-opacity="0.62" stroke-width="0.9"></line>
       </pattern>
     </defs></svg>
-    <div class="kb-donuts">
-      ${donutSvg(varCats, t('固定費を除く'))}
-      ${donutSvg(allCats, t('固定費込み'))}
-    </div>
+    ${donutSvg(allCats, t('支出'))}
     <div class="kb-legend-cols">
       ${col(t('支出'), variable, s.variable)}
-      ${col(t('固定費'), fixedRows, fixedTotal)}
+      ${col(
+        t('固定費'),
+        fixedRows,
+        fixedTotal,
+        `<button type="button" class="stat-edit" data-action="fixed" aria-label="${esc(t('固定費を編集'))}">${PEN_ICON}</button>`
+      )}
     </div>
   </section>`;
 }
@@ -521,6 +505,9 @@ function mountCalendar(el) {
         </button>
       </li>`);
     }
+
+    // 最後の週も7日分のマスをそろえる
+    while (cells.length % 7) cells.push('<li class="kb-cal-pad" aria-hidden="true"></li>');
 
     bodyEl.innerHTML = `
       <ul class="kb-cal-dow" aria-hidden="true">${weekDays(DOW).map((d) => `<li>${t(d)}</li>`).join('')}</ul>

@@ -6,7 +6,7 @@ import { shortage } from './product.js';
  *
  * ルール（指示書 4-2）
  * - 不足数 = 目標在庫 − 現在庫。不足がある商品だけ追加する
- * - すでにリストにある商品は追加しない（重複防止）。名前・単位・数量は最新にそろえる
+ * - すでにリストにある商品は追加しない（重複防止）。名前・カテゴリ・数量は最新にそろえる
  *   （不足がなくなった場合は数量を変えずに残す＝未購入は持ち越し）
  * - 購入済み・削除した商品も、不足があれば追加する（v1.10 で購入済み抑制をやめた。autoAddSuppressed は見ない）
  * - 手動追加・健康提案から追加した一時項目には触れない
@@ -14,7 +14,7 @@ import { shortage } from './product.js';
  *
  * @param {Array} products 全商品
  * @param {Array} items    現在の買い物リスト
- * @returns {{ toAdd: Array<{productId:string,name:string,quantity:number,unit:string,categoryId:string}>,
+ * @returns {{ toAdd: Array<{productId:string,name:string,quantity:number,categoryId:string}>,
  *             toUpdate: Array<{id:string, changes:object}> }}
  */
 export function planRefresh(products, items) {
@@ -32,7 +32,6 @@ export function planRefresh(products, items) {
     if (existing) {
       const changes = {};
       if (existing.name !== p.name) changes.name = p.name;
-      if (existing.unit !== p.inventoryUnit) changes.unit = p.inventoryUnit;
       if (existing.categoryId !== p.categoryId) changes.categoryId = p.categoryId;
       if (need > 0 && existing.quantity !== need) changes.quantity = need;
       if (Object.keys(changes).length) toUpdate.push({ id: existing.id, changes });
@@ -44,7 +43,6 @@ export function planRefresh(products, items) {
         productId: p.id,
         name: p.name,
         quantity: need,
-        unit: p.inventoryUnit,
         categoryId: p.categoryId,
       });
     }

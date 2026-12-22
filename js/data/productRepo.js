@@ -10,7 +10,6 @@ import { validateProductInput, nameKey } from '../domain/product.js';
  * @property {string} id
  * @property {string} name
  * @property {string} categoryId
- * @property {string} inventoryUnit       管理単位（パック、本…）
  * @property {number} currentStock
  * @property {number} targetStock
  * @property {number|null} packageContent 内容量（任意。g / ml / 個 に正規化済み）
@@ -112,22 +111,39 @@ export async function saveProduct(id, raw) {
 }
 
 /**
- * 名前・カテゴリ・単位だけを変える（価格の画面から直せるように）。
+ * 名前・カテゴリだけを変える（価格の画面から直せるように）。
  * 在庫や栄養は触らない。入力が不正なら ValidationError
  */
-export async function saveProductBasics(id, { name, categoryId, inventoryUnit }) {
+export async function saveProductBasics(id, { name, categoryId }) {
   const errors = {};
   const n = String(name ?? '').trim();
   if (!n) errors.name = '商品名を入力してください';
   else if (n.length > 40) errors.name = '40文字以内にしてください';
-  const unit = String(inventoryUnit ?? '').trim();
-  if (!unit) errors.inventoryUnit = '単位を入力してください';
-  else if (unit.length > 10) errors.inventoryUnit = '10文字以内にしてください';
   if (Object.keys(errors).length) throw new ValidationError(errors);
 
   await db.transaction('rw', db.products, async () => {
     await assertUniqueName(n, id);
-    await applyChanges(id, { name: n, categoryId: categoryId || null, inventoryUnit: unit });
+    await applyChanges(id, { name: n, categoryId: categoryId || null });
+  });
+}
+
+/** 価格だけの商品の在庫管理を始める（在庫 0・目標 1 から） */
+export async function startStockTracking(id) {
+  await db.transaction('rw', db.products, async () => {
+    const cur = await db.products.get(id);
+    if (!cur || cur.trackStock !== false) return;
+    await applyChanges(id, { trackStock: true, currentStock: cur.currentStock || 0, targetStock: cur.targetStock || 1 });
+  });
+}
+
+/** 現在・目標の数だけを変える（価格の画面で在庫管理を始めた時）。入力が不正なら ValidationError */
+export async function saveStockCounts(id, raw) {
+  await db.transaction('rw', db.products, async () => {
+    const cur = await db.products.get(id);
+    if (!cur) return;
+    const r = validateProductInput({ name: cur.name, categoryId: cur.categoryId || 'none', ...raw });
+    if (!r.ok) throw new ValidationError(r.errors);
+    await applyChanges(id, { currentStock: r.value.currentStock, targetStock: r.value.targetStock });
   });
 }
 

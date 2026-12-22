@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateProductInput, shortage, nameKey } from '../js/domain/product.js';
 
-const base = { name: '卵', categoryId: 'c1', inventoryUnit: 'パック', currentStock: '0', targetStock: '2' };
+const base = { name: '卵', categoryId: 'c1', currentStock: '0', targetStock: '2' };
 
 test('正しい入力は数値に変換される', () => {
   const r = validateProductInput(base);
@@ -12,10 +12,10 @@ test('正しい入力は数値に変換される', () => {
   assert.equal(r.value.packageContent, null);
 });
 
-test('商品名・カテゴリ・単位は必須', () => {
-  const r = validateProductInput({ ...base, name: '  ', categoryId: '', inventoryUnit: '' });
+test('商品名・カテゴリは必須', () => {
+  const r = validateProductInput({ ...base, name: '  ', categoryId: '' });
   assert.equal(r.ok, false);
-  assert.ok(r.errors.name && r.errors.categoryId && r.errors.inventoryUnit);
+  assert.ok(r.errors.name && r.errors.categoryId);
 });
 
 test('在庫数は0以上（現在庫は小数可・目標は整数のみ）', () => {

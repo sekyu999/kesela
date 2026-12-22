@@ -2,7 +2,7 @@
 import { db } from './db.js';
 import { newId, nowIso } from '../lib/util.js';
 import { planRefresh } from '../domain/shoppingList.js';
-import { nameKey, shortage } from '../domain/product.js';
+import { nameKey } from '../domain/product.js';
 import { setSuppressed } from './productRepo.js';
 
 /**
@@ -11,7 +11,6 @@ import { setSuppressed } from './productRepo.js';
  * @property {string|null} productId   一時項目は null
  * @property {string} name
  * @property {number} quantity
- * @property {string|null} unit
  * @property {string|null} categoryId
  * @property {'master'|'temporary'} type
  * @property {'auto'|'manual'|'health'} source  どこから追加されたか
@@ -53,7 +52,7 @@ export async function refreshFromStock() {
  * 手動で追加する（健康提案からの追加もこれを使う）。
  * 商品マスタに同じ名前の商品があれば、その商品として追加する（価格記録や購入済み抑制が効くように）。
  * 商品マスタには登録しない。
- * @param {{name:string, quantity?:number, unit?:string|null, categoryId?:string|null, source?:'manual'|'health'}} input
+ * @param {{name:string, quantity?:number, categoryId?:string|null, source?:'manual'|'health'}} input
  * @returns {Promise<{status:'added'|'exists', item:ShoppingListItem}>}
  */
 export async function addManualItem(input) {
@@ -76,7 +75,6 @@ export async function addManualItem(input) {
           productId: product.id,
           name: product.name,
           quantity,
-          unit: product.inventoryUnit,
           categoryId: product.categoryId,
           type: 'master',
           source: input.source ?? 'manual',
@@ -89,7 +87,6 @@ export async function addManualItem(input) {
           productId: null,
           name,
           quantity,
-          unit: String(input.unit ?? '').trim() || null,
           categoryId: input.categoryId || null,
           type: 'temporary',
           source: input.source ?? 'manual',
@@ -102,46 +99,10 @@ export async function addManualItem(input) {
   });
 }
 
-/**
- * 在庫画面から商品をリストに入れる。数量は不足数（足りていれば1）
- * @returns {Promise<{status:'added'|'exists', item:ShoppingListItem}>}
- */
-export async function addProductToList(productId) {
-  return db.transaction('rw', db.products, db.shoppingListItems, async () => {
-    const p = await db.products.get(productId);
-    if (!p) throw new Error('商品が見つかりません');
-    const existing = await db.shoppingListItems.where('productId').equals(productId).first();
-    if (existing) return { status: 'exists', item: existing };
-    const need = shortage(p);
-    const t = nowIso();
-    const item = {
-      id: newId(),
-      productId: p.id,
-      name: p.name,
-      quantity: need || 1,
-      unit: p.inventoryUnit,
-      categoryId: p.categoryId,
-      type: 'master',
-      source: 'manual',
-      status: 'pending',
-      createdAt: t,
-      updatedAt: t,
-    };
-    await db.shoppingListItems.add(item);
-    return { status: 'added', item };
-  });
-}
-
-/** リストから商品を外す（在庫画面の「リスト済み」をもう一度押した時。抑制はかけない） */
-export async function removeProductFromList(productId) {
-  await db.shoppingListItems.where('productId').equals(productId).delete();
-}
-
-/** 数量・単位・カテゴリ・結びつける商品を変更する */
+/** 数量・カテゴリ・結びつける商品を変更する */
 export async function updateItem(id, changes) {
   const next = { updatedAt: nowIso() };
   if ('quantity' in changes) next.quantity = Math.min(999, Math.max(1, Math.floor(Number(changes.quantity) || 1)));
-  if ('unit' in changes) next.unit = String(changes.unit ?? '').trim() || null;
   if ('categoryId' in changes) next.categoryId = changes.categoryId || null;
   // 手動で足した項目から価格を記録した時に、その商品と結びつける
   if ('productId' in changes && changes.productId) {
@@ -183,12 +144,4 @@ export async function undoPurchased(undo) {
       await setSuppressed(undo.item.productId, undo.prevSuppressed);
     }
   });
-}
-
-/**
- * リストから削除する（今回は買わない時）。
- * @returns 取り消し用の情報（undoPurchased に渡せる）
- */
-export async function removeItem(id) {
-  return markPurchased(id);
 }

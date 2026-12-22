@@ -3,7 +3,7 @@ import { watch } from '../ui/live.js';
 import { openSheet } from '../ui/sheet.js';
 import { showErrors, bindErrorClear, formValues } from '../ui/form.js';
 import { toast } from '../ui/toast.js';
-import { listPlans, getPlan, savePlan, deletePlan, restorePlan, setPlanMonth } from '../data/planRepo.js';
+import { listPlans, getPlan, savePlan, deletePlan, restorePlan, movePlan } from '../data/planRepo.js';
 import { makeMovable } from '../ui/moveDrag.js';
 import { ValidationError } from '../data/productRepo.js';
 import { PLAN_KINDS, monthlyTotals, groupByMonth, thisMonth } from '../domain/plans.js';
@@ -65,12 +65,12 @@ export function mount(el) {
     }
   });
 
-  // ≡ を押さえて別の月へドラッグすると、その月に移る
+  // ≡ を押さえて動かすと、月の中の順番を変えたり、別の月へ移したりできる
   makeMovable(listEl, {
     label: (key) => monthText(key || null, thisMonth()),
-    onDrop: async (id, key) => {
-      await setPlanMonth(id, key);
-      toast(t('{month}に移動しました', { month: monthText(key || null, thisMonth()) }));
+    onDrop: async (id, key, at) => {
+      await movePlan(id, key, at);
+      if (at.changed) toast(t('{month}に移動しました', { month: monthText(key || null, thisMonth()) }));
     },
   });
 
@@ -103,7 +103,7 @@ export function mount(el) {
     // ---- 一覧（月ごと）----
     const shown = filter === 'all' ? plans : plans.filter((p) => p.kind === filter);
     if (!shown.length) {
-      listEl.innerHTML = `<div class="placeholder">${t('右下の「＋ 追加」から、買いたい物・やりたい事を金額と月で登録できます。')}</div>`;
+      listEl.innerHTML = `<div class="placeholder">${t('まだ予定がありません')}</div>`;
       return;
     }
     // 予定のある月だけ出す（v1.13：空の月を移動先として出すのはやめた。ドラッグを始めた時に一覧の形が変わらないように）
@@ -160,7 +160,7 @@ const safeUrl = (u) => (typeof u === 'string' && /^https?:\/\//i.test(u) ? u : '
 function planRow(p) {
   const url = safeUrl(p.url);
   return `<li class="plan-row" data-id="${p.id}">
-    <span class="drag-handle" role="button" aria-label="${esc(t('{name}の月を移動', { name: p.title }))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span>
+    <span class="drag-handle" role="button" aria-label="${esc(t('{label}を並べ替え', { label: p.title }))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span>
     <button type="button" class="check-btn" data-action="done" data-id="${p.id}" role="checkbox" aria-checked="false"
             aria-label="${esc(t('{name}を済みにする', { name: p.title }))}"></button>
     <button type="button" class="row-button" data-action="edit" data-id="${p.id}">
@@ -169,12 +169,12 @@ function planRow(p) {
       }${p.price ? `<span class="visually-hidden">${money(p.price)}</span>` : ''}</span></span>
     </button>
     <span class="plan-side">
-      <span class="plan-price" data-action="edit" data-id="${p.id}" aria-hidden="true">${p.price ? money(p.price) : ''}</span>
       ${
         url
           ? `<a class="plan-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('{name}のリンクを開く', { name: p.title }))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></a>`
-          : '<span class="plan-link" aria-hidden="true"></span>'
+          : ''
       }
+      <span class="plan-price" data-action="edit" data-id="${p.id}" aria-hidden="true">${p.price ? money(p.price) : ''}</span>
     </span>
   </li>`;
 }

@@ -77,7 +77,6 @@ export function bindLoginSheet() {
           ${(ui.alerts ?? [])
             .map((a) => `<p class="${a.type === 'error' ? 'notice' : 'note'}" style="margin-bottom:12px">${esc(alertText(a))}</p>`)
             .join('')}
-          ${ui.type === 'email' ? `<p class="note" style="margin-bottom:12px">${t('パスワードは不要です。入力したメールアドレスに確認コードが届きます')}</p>` : ''}
           ${fields.map(([name, f]) => fieldHtml(name, f)).join('')}
           <div class="form-actions">
             <button type="submit" class="btn btn-primary btn-block">${esc(t(SUBMIT_LABELS[ui.type] ?? 'OK'))}</button>

@@ -72,10 +72,9 @@ export async function openProfileSheet() {
           <div class="choice-row choice-row-3">
             ${CONSTITUTION.map((c) => choice('constitution', c.key, c.label, (p.constitution ?? 'normal') === c.key)).join('')}
           </div>
-          <p class="note" style="margin-top:4px">${t('必要なエネルギーを ±5% で調整します（目安）')}</p>
         </div>
         <div class="field" id="mens-field">
-          <label class="check-row"><input type="checkbox" name="menstruation" value="1" ${p.menstruation ? 'checked' : ''}>${t('月経がある（鉄の目標が変わります）')}</label>
+          <label class="check-row"><input type="checkbox" name="menstruation" value="1" ${p.menstruation ? 'checked' : ''}>${t('月経がある')}</label>
         </div>
         <p class="body-preview" id="body-preview"></p>
         <div class="form-actions"><button type="submit" class="btn btn-primary btn-block">${t('保存')}</button></div>

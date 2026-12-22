@@ -1,20 +1,21 @@
-// 行を別のまとまり（月など）へドラッグ＆ドロップで移す共通部品（指・マウス両対応）
+// 行をまとまり（月など）の中で並べ替えたり、別のまとまりへ移したりする共通部品（指・マウス両対応）
 // 使い方：
 //   <section data-drop="2026-12"><ul><li data-id="a">…<span class="drag-handle">…</span></li></ul></section>
-//   makeMovable(root, { onDrop: (id, key) => 保存処理, label: (key) => '12月' })
+//   makeMovable(root, { onDrop: (id, key, at) => 保存処理, label: (key) => '12月' })
 // ・行の「≡」（drag-handle）を押さえて動かすと、行の写しが指についてくる
-// ・指の下にある [data-drop] が移動先（色が付く）。画面の端に近づくと自動でスクロール
-// ・離した時、元と違うまとまりの上なら onDrop(行の data-id, 移動先の data-drop) が呼ばれる
-// ・label を渡すと、写しの上に「→ 移動先の名前」を出す（指と写しで見出しが隠れるため）
+// ・指の下にある [data-drop] が移動先。置かれる場所に線を出す。画面の端に近づくと自動でスクロール
+// ・離した時、場所が変わっていれば onDrop(行の data-id, 移動先の data-drop, at) が呼ばれる
+//   at … { beforeId: すぐ下の行, afterId: すぐ上の行, changed: まとまりが変わったか }
+// ・label を渡すと、別のまとまりへ移す時に、写しの上に「→ 移動先の名前」を出す
 
 const EDGE = 64; // 端からこの距離に入ったら自動スクロール（px）
 const SPEED = 12; // 自動スクロールの速さ（px／フレーム）
-const TOP_BAR = 60; // 上の見出しの高さ
+const TOP_BAR = 114; // 上の見出しと切り替えの高さ
 const BOTTOM_BAR = 90; // 下のタブの高さ
 
 /**
  * @param {HTMLElement} root
- * @param {{ onDrop: (id: string, key: string) => void, label?: (key: string) => string, handle?: string }} opts
+ * @param {{ onDrop: (id: string, key: string, at: {beforeId: string|null, afterId: string|null, changed: boolean}) => void, label?: (key: string) => string, handle?: string }} opts
  */
 export function makeMovable(root, { onDrop, label, handle = '.drag-handle' }) {
   root.addEventListener('pointerdown', (e) => {
@@ -44,6 +45,9 @@ export function makeMovable(root, { onDrop, label, handle = '.drag-handle' }) {
 
     let pointerY = e.clientY;
     let over = null;
+    let before = null; // この行の上に置く（null はいちばん下）
+    let mark = null; // 線を出している行
+    const rowsOf = (sec) => [...sec.querySelectorAll('[data-id]')].filter((x) => x.tagName === 'LI' && x !== item);
     let frame = 0;
     try {
       h.setPointerCapture(e.pointerId);
@@ -75,6 +79,20 @@ export function makeMovable(root, { onDrop, label, handle = '.drag-handle' }) {
           tag.textContent = moving ? `→ ${label(over.dataset.drop)}` : '';
         }
       }
+      // 行の間のどこに置くか（置く場所の線は、下の行の上か、最後の行の下に出す）
+      if (over) {
+        const rows = rowsOf(over);
+        before = rows.find((r) => {
+          const b = r.getBoundingClientRect();
+          return pointerY < b.top + b.height / 2;
+        }) ?? null;
+        const line = before ?? rows[rows.length - 1] ?? null;
+        if (line !== mark || line?.classList.contains('drop-below') === !!before) {
+          mark?.classList.remove('drop-above', 'drop-below');
+          mark = line;
+          mark?.classList.add(before ? 'drop-above' : 'drop-below');
+        }
+      }
       frame = requestAnimationFrame(update);
     };
     frame = requestAnimationFrame(update);
@@ -92,7 +110,14 @@ export function makeMovable(root, { onDrop, label, handle = '.drag-handle' }) {
       item.classList.remove('move-source');
       root.classList.remove('is-moving');
       over?.classList.remove('drop-over');
-      if (ev.type === 'pointerup' && over && over.dataset.drop !== fromKey) onDrop(item.dataset.id, over.dataset.drop);
+      mark?.classList.remove('drop-above', 'drop-below');
+      if (ev.type !== 'pointerup' || !over) return;
+      const changed = over.dataset.drop !== fromKey;
+      const rows = rowsOf(over);
+      const after = before ? rows[rows.indexOf(before) - 1] ?? null : rows[rows.length - 1] ?? null;
+      // 元と同じ場所なら何もしない
+      if (!changed && (item.nextElementSibling ?? null) === before) return;
+      onDrop(item.dataset.id, over.dataset.drop, { beforeId: before?.dataset.id ?? null, afterId: after?.dataset.id ?? null, changed });
     };
     h.addEventListener('pointermove', onMove, { passive: false });
     h.addEventListener('pointerup', onEnd);

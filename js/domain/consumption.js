@@ -1,6 +1,6 @@
 // 毎日食べる（使う）量。栄養と食費の計算に使う。画面や DB には依存しない純粋な関数。
 // ・朝・昼・晩に食べる量を商品ごとに持つ（グループの分は groups.js で足す）
-// ・量の単位は「内容量の単位（g / ml / 個）」。内容量が未登録なら「管理単位（パック・本…）」
+// ・量の単位は「内容量の単位（g / ml / 個）」。内容量が未登録なら「個」（＝買う時の1つ）
 // ・在庫は自動では減らさない（外食などで食べない日もあるため。在庫は手で ± する）
 
 export const MEALS = [
@@ -14,9 +14,9 @@ export function emptyConsumption() {
   return { breakfast: 0, lunch: 0, dinner: 0 };
 }
 
-/** 量を入力する単位（g / ml / 個 / パック…） */
+/** 量を入力する単位（g / ml / 個）。内容量が未登録なら「個」（＝買う時の1つ） */
 export function intakeUnit(p) {
-  return p.packageContentUnit || p.inventoryUnit;
+  return p.packageContentUnit || '個';
 }
 
 /** 1日の量（入力単位） */
@@ -32,8 +32,8 @@ export function isDaily(p) {
 }
 
 /**
- * 1日に使う量を管理単位で（目安の表示用）
- * 例：卵 1パック=10個、1日2個 → 0.2パック
+ * 1日に使う量を在庫の数え方で（目安の表示用）
+ * 例：卵 1つ=10個入り、1日2個 → 0.2
  */
 export function dailyStockUse(p) {
   const intake = dailyIntake(p);

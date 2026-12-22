@@ -3,7 +3,7 @@
 // そのため、ファイルを更新したときにキャッシュが原因で古い画面が出る、ということが起きにくい。
 
 // 版は node tools/release.mjs <版> で js/lib/version.js と一緒に上げる（APP_FILES もそのコマンドで作り直す）
-const CACHE = 'kesela-1.21.4';
+const CACHE = 'kesela-1.22.0';
 
 // オフラインでも開けるように最初に保存しておくファイル
 const APP_FILES = [
@@ -12,7 +12,6 @@ const APP_FILES = [
   'manifest.webmanifest',
   'css/base.css',
   'css/components.css',
-  'css/themes.css',
   'data/foods.json',
   'icons/a/apple-touch-icon.png',
   'icons/a/favicon-16.png',
@@ -99,19 +98,22 @@ const APP_FILES = [
   'js/screens/shopping.js',
   'js/screens/shoppingTab.js',
   'js/screens/stock.js',
+  'js/screens/storesSheet.js',
   'js/ui/appIcon.js',
+  'js/ui/autosave.js',
   'js/ui/calcPad.js',
-  'js/ui/fontSize.js',
+  'js/ui/catNav.js',
   'js/ui/form.js',
+  'js/ui/icons.js',
   'js/ui/live.js',
   'js/ui/monthPick.js',
   'js/ui/moveDrag.js',
+  'js/ui/scrollKeep.js',
   'js/ui/sheet.js',
   'js/ui/sortable.js',
   'js/ui/startScreen.js',
   'js/ui/storeBadge.js',
   'js/ui/suggest.js',
-  'js/ui/themeList.js',
   'js/ui/toast.js',
   'js/ui/weekStart.js',
   'vendor/dexie-cloud-addon.mjs',

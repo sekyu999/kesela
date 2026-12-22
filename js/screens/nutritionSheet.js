@@ -61,7 +61,7 @@ export function openNutritionSheet({ current, initialQuery = '', onSelect }) {
 
     const run = async () => {
       if (!q.value.trim()) {
-        results.innerHTML = `<li class="note">${t('食品名を入力してください')}</li>`;
+        results.innerHTML = '';
         return;
       }
       try {
@@ -82,7 +82,7 @@ export function openNutritionSheet({ current, initialQuery = '', onSelect }) {
                 <span class="note">${t('選ぶ')}</span></button></li>`
             )
             .join('')
-        : `<li class="note">${t('見つかりませんでした。言い方を変えてみてください（例：ご飯→めし）')}</li>`;
+        : `<li class="note">${t('見つかりませんでした')}</li>`;
     };
     q.addEventListener('input', () => {
       clearTimeout(timer);
@@ -125,7 +125,6 @@ export function openNutritionSheet({ current, initialQuery = '', onSelect }) {
             <input id="f-basis" name="basis" class="input grow" inputmode="decimal" value="${basis}" placeholder="${t('例：45')}" autocomplete="off">
             <span class="unit-suffix">${t('g あたり')}</span>
           </div>
-          <p class="note" style="margin-top:4px">${t('「1パック（45g）あたり」なら 45')}</p>
           <p class="field-error" data-error-for="basis"></p>
         </div>
         ${NUTRIENTS.filter((n) => LABEL_NUTRIENTS.includes(n.key)).map(field).join('')}

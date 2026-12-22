@@ -18,7 +18,7 @@ import {
   formatValue,
   bodyStats,
 } from '../domain/nutrition.js';
-import { dailyCost, DAYS_PER_MONTH } from '../domain/cost.js';
+import { dailyCost } from '../domain/cost.js';
 import { openProductSheet } from './productSheet.js';
 import { openGroupSheet } from './groupSheet.js';
 import { openProfileSheet } from './profileSheet.js';
@@ -121,7 +121,7 @@ function mountDaily(el) {
       el.innerHTML = `
         <div class="stack">
           <div class="placeholder">
-            <p>${t('毎日食べる物を登録すると、栄養と食費が出ます。')}</p>
+            <p>${t('まだ登録がありません')}</p>
           </div>
           ${actions}
           ${groups.length ? groupListHtml(groups, raw) : ''}
@@ -139,7 +139,7 @@ function mountDaily(el) {
       if (!recordsBy.has(r.productId)) recordsBy.set(r.productId, []);
       recordsBy.get(r.productId).push(r);
     }
-    const cost = dailyCost(daily, recordsBy);
+    const cost = dailyCost(products, recordsBy, groups);
     const showTargets = meal === 'all' ? targets : null;
 
     el.innerHTML = `
@@ -243,7 +243,6 @@ function problemsHtml(sum, issues) {
 
 /** 朝・昼・晩ごとの一覧（食品とグループ） */
 function mealListHtml(products, groups, raw, cost) {
-  const costBy = new Map(cost.items.map((i) => [i.product.id, i]));
   const own = products.filter((p) => p.ownConsumption && Object.values(p.ownConsumption).some((v) => Number(v) > 0));
   return MEALS.map((m) => {
     const ownItems = own.filter((p) => Number(p.ownConsumption[m.key]) > 0);
@@ -254,23 +253,13 @@ function mealListHtml(products, groups, raw, cost) {
         // 自分の分だけの栄養・食費
         const solo = { ...p, consumption: p.ownConsumption };
         const kcal = nutrientsOf(solo, m.key)?.values.energy;
-        const unitPrice = costBy.get(p.id)?.unitPrice?.price;
+        const unitPrice = cost.priceOf(p);
         const amount = Number(p.ownConsumption[m.key]);
-        return row('edit', p.id, esc(p.name), `${formatValue(amount, { digits: 2 })}${esc(t(intakeUnit(p)))}`, kcal, unitPrice ? unitPrice * amount : null);
+        return row('edit', p.id, esc(p.name), `${formatValue(amount, { digits: 2 })}${esc(t(intakeUnit(p)))}`, kcal, unitPrice === null ? null : unitPrice * amount);
       }),
       ...groupItems.map((g) => {
         const members = groupOnly(g, raw);
         const s = sumNutrients(members, m.key);
-        // グループの食費：メンバーの単価 × 分けた量
-        let yenSum = 0;
-        let priced = true;
-        for (const p of members) {
-          const up = costBy.get(p.id)?.unitPrice?.price;
-          const amt = Number(p.consumption[m.key]) || 0;
-          if (!amt) continue;
-          if (up === undefined || up === null) priced = false;
-          else yenSum += up * amt;
-        }
         const unit = t(GROUP_UNITS.find((u) => u.key === g.unit).short);
         return row(
           'group',
@@ -278,7 +267,7 @@ function mealListHtml(products, groups, raw, cost) {
           `${esc(g.name)}<span class="note">${t('（{text}）', { text: members.map((p) => esc(p.name)).join(t('・')) || t('食品なし') })}</span>`,
           `${formatValue(Number(g.consumption[m.key]), { digits: 2 })}${unit}`,
           s.totals.energy,
-          priced ? yenSum : null
+          cost.groupMeals.get(g.id)[m.key] // 価格のある物だけの平均
         );
       }),
     ];

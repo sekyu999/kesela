@@ -6,7 +6,7 @@ import { t } from '../lib/i18n.js';
  * ± ボタン付きの数値入力の HTML。
  * ボタンの動きは bindSteppers() で付ける。
  */
-export function stepperField({ name, label, value = 0, suffix = '' }) {
+export function stepperField({ name, label, value = 0 }) {
   return `
     <div class="field">
       <label for="f-${name}">${esc(label)}</label>
@@ -15,7 +15,6 @@ export function stepperField({ name, label, value = 0, suffix = '' }) {
         <input id="f-${name}" name="${name}" type="text" inputmode="decimal"
                value="${esc(value)}" autocomplete="off">
         <button type="button" class="stepper-btn" data-step="1" data-target="${name}" aria-label="${esc(t('{label}を1増やす', { label }))}">&#xFF0B;</button>
-        ${suffix ? `<span class="stepper-suffix" data-suffix-for="${name}">${esc(suffix)}</span>` : ''}
       </div>
       <p class="field-error" data-error-for="${name}"></p>
     </div>
@@ -32,6 +31,7 @@ export function bindSteppers(form) {
     const next = Math.min(999, Math.max(0, (Number.isNaN(n) ? 0 : n) + Number(btn.dataset.step)));
     input.value = String(Math.round(next * 100) / 100);
     clearError(form, input.name);
+    input.dispatchEvent(new Event('input', { bubbles: true })); // 自動保存・計算の表示を動かす
   });
 }
 
@@ -50,7 +50,7 @@ export function clearError(form, name) {
 }
 
 /** 項目ごとのエラーメッセージを表示（errors が空なら全部消す） */
-export function showErrors(form, errors = {}) {
+export function showErrors(form, errors = {}, { focus = true } = {}) {
   form.querySelectorAll('[data-error-for]').forEach((p) => {
     const msg = errors[p.dataset.errorFor] ?? '';
     // 検証メッセージは日本語の定数なので、表示の時に今の言語にする
@@ -61,8 +61,7 @@ export function showErrors(form, errors = {}) {
       else input.removeAttribute('aria-invalid');
     }
   });
-  const first = form.querySelector('[aria-invalid="true"]');
-  first?.focus();
+  if (focus) form.querySelector('[aria-invalid="true"]')?.focus();
 }
 
 /** フォームの値をオブジェクトにする */

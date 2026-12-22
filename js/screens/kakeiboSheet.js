@@ -10,6 +10,7 @@ import { listExpenseCategories } from '../data/expenseCategoryRepo.js';
 import { getMeta, META } from '../data/metaRepo.js';
 import { normalizeReserve } from '../domain/kakeibo.js';
 import { getTransaction, saveTransaction, deleteTransaction, restoreTransaction, recentMemos } from '../data/transactionRepo.js';
+import { PEN_ICON } from '../ui/icons.js';
 import { ValidationError } from '../data/productRepo.js';
 import { todayLocal, esc } from '../lib/util.js';
 import { t, dateLong, dateShort } from '../lib/i18n.js';
@@ -55,7 +56,7 @@ function chipsHtml(list, selected) {
 /**
  * 家計タブの上に出す入力欄の HTML。
  * ボタンを押してシートを開かなくても、そのまま記録できるようにするためのもの。
- * 収入は固定収入（設定の「固定費・固定収入」）だけで入るので、ここは支出のみ。
+ * 収入は固定収入（今月タブの「固定」）だけで入るので、ここは支出のみ。
  */
 export function quickFormHtml() {
   return `
@@ -67,7 +68,7 @@ export function quickFormHtml() {
       <div class="row quick-row">
         <input name="date" class="input quick-date" type="date" value="" aria-label="${t('日付')}">
         <input name="memo" class="input grow" maxlength="200" autocomplete="off" enterkeyhint="done"
-               aria-label="${t('メモ')}" placeholder="${t('メモ（任意）')}">
+               aria-label="${t('メモ')}" placeholder="${t('メモ')}">
       </div>
       <p class="field-error" data-error-for="date"></p>
       ${reserveCheckHtml()}
@@ -98,9 +99,7 @@ export function bindQuickForm(root, categories) {
   // 並べ替えはしない（設定で並べた順のまま出す）。最後にカテゴリを直すボタンを置く
   catsEl.innerHTML =
     chipsHtml(categories.filter((c) => c.type === 'expense'), '') +
-    `<button type="button" class="chip-cat chip-edit" data-cat-edit-all aria-label="${esc(t('カテゴリを編集'))}">
-       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
-     </button>`;
+    `<button type="button" class="chip-cat chip-edit" data-cat-edit-all aria-label="${esc(t('カテゴリを編集'))}">${PEN_ICON}</button>`;
 
   form.addEventListener('click', (e) => {
     const cat = e.target.closest('[data-cat]');
@@ -169,8 +168,7 @@ export async function openTransactionSheet(id = null, defaults = {}) {
     title: t(row ? '記録を直す' : '記録する'),
     body: `
       <form novalidate class="tx-form">
-        ${fixed ? `<p class="notice">${t('固定費から自動で入った記録です。金額を直すとこの月だけ変わります。')}</p>` : ''}
-        ${v.type === 'income' ? `<p class="sheet-lead">${t('収入')}</p>` : ''}
+        ${fixed || v.type === 'income' ? `<p class="tx-tags">${fixed ? `<span class="badge badge-muted">${t('固定')}</span>` : ''}${v.type === 'income' ? `<span class="badge">${t('収入')}</span>` : ''}</p>` : ''}
         <input type="hidden" name="type" value="${esc(v.type)}">
         ${calcFieldHtml({ name: 'amount', label: t('金額'), value: v.amount === '' ? '' : String(v.amount) })}
         ${

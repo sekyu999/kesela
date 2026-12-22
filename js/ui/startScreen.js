@@ -5,7 +5,6 @@ const KEY = 'yuteli.startScreen';
 export const START_OPTIONS = [
   { key: 'budget', label: '家計' },
   { key: 'goals', label: '目標' },
-  { key: 'last', label: '最後に見た画面' },
 ];
 
 export function startScreen() {

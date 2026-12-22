@@ -1,23 +1,24 @@
 // ① 買い物リスト
-// ・不足品は在庫タブの「見直し完了 → 買い物リストを更新」で入る
-// ・お店を選ぶと、そのお店の売り場順に並ぶ
+// ・不足品は在庫タブの「買い物リストを更新」で入る
+// ・お店を選ぶと、ほかのお店の方が安い物が薄くなる
 // ・左の丸をタップで購入済み（リストから消える。取り消し可）
 // ・右下の「＋ 追加」で商品マスタにない物も追加できる
 import { watch } from '../ui/live.js';
 import { openSheet } from '../ui/sheet.js';
 import { stepperField, bindSteppers, bindErrorClear, showErrors, formValues } from '../ui/form.js';
+import { bindAutosave } from '../ui/autosave.js';
+import { bindCatNav } from '../ui/catNav.js';
 import { toast } from '../ui/toast.js';
-import { db } from '../data/db.js';
 import { getMeta, setMeta, META } from '../data/metaRepo.js';
-import { listStores, getOrderedCategories } from '../data/storeRepo.js';
-import { listProducts } from '../data/productRepo.js';
+import { listStores } from '../data/storeRepo.js';
+import { listCategories } from '../data/categoryRepo.js';
+import { listProducts, getProduct } from '../data/productRepo.js';
 import {
   listItems,
   addManualItem,
   updateItem,
   markPurchased,
   undoPurchased,
-  removeItem,
 } from '../data/shoppingRepo.js';
 import { groupByCategory } from '../domain/shelf.js';
 import { listAllRecords } from '../data/priceRepo.js';
@@ -41,6 +42,7 @@ export function mount(el) {
         <label for="store-select" class="toolbar-label">${t('お店')}</label>
         <select id="store-select" class="select"></select>
       </div>
+      <nav class="cat-nav" data-cat-nav hidden></nav>
       <div id="list-groups" class="stack"></div>
     </div>
     <button type="button" class="fab" data-action="add">${t('＋ 追加')}</button>
@@ -48,6 +50,7 @@ export function mount(el) {
   const groupsEl = el.querySelector('#list-groups');
   const storeSelect = el.querySelector('#store-select');
   const noticeEl = el.querySelector('#backup-notice');
+  const nav = bindCatNav(el);
 
   let state = { items: [], categories: [], storeId: null };
 
@@ -70,17 +73,16 @@ export function mount(el) {
     }
   });
 
-  return watch(
+  const stop = watch(
     async () => {
       const storeId = await getMeta(META.selectedStoreId);
       const [items, stores, categories, products, lastBackupAt, records] = await Promise.all([
         listItems(),
         listStores(),
-        getOrderedCategories(storeId),
+        listCategories(),
         listProducts(),
         getMeta(META.lastBackupAt),
         listAllRecords(),
-        db.storeShelfOrders.count(), // 売り場順が変わった時も描き直すため
       ]);
       return { items, stores, categories, products, storeId, lastBackupAt, records };
     },
@@ -93,22 +95,19 @@ export function mount(el) {
         products.length && (days === null || days >= BACKUP_REMIND_DAYS)
           ? `<a class="notice notice-link" href="#/settings">${
               days === null
-                ? t('まだバックアップがありません。設定からバックアップを保存してください ›')
-                : t('最後のバックアップから{days}日たっています。設定からバックアップを保存してください ›', { days })
+                ? t('まだバックアップがありません ›')
+                : t('最後のバックアップから{days}日 ›', { days })
             }</a>`
           : '';
 
       // お店の選択肢
       storeSelect.innerHTML =
-        `<option value="">${t('指定なし（標準の並び）')}</option>` +
+        `<option value="">${t('指定なし')}</option>` +
         stores.map((s) => `<option value="${s.id}" ${s.id === storeId ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
 
       if (items.length === 0) {
-        groupsEl.innerHTML = `
-          <div class="placeholder">
-            <p>${t('リストは空です。')}</p>
-            <p>${t('在庫タブで在庫を見直して「見直し完了」を押すと、足りない物が入ります。')}</p>
-          </div>`;
+        nav.update([]);
+        groupsEl.innerHTML = `<div class="placeholder">${t('リストは空です')}</div>`;
         return;
       }
 
@@ -129,12 +128,13 @@ export function mount(el) {
       // 同じ売り場の中は、在庫で並べた順（手動追加の物は後ろに名前順）
       const order = (it) => productById.get(it.productId)?.sortOrder ?? 1e9;
       const groups = groupByCategory(items, categories, (a, b) => order(a) - order(b) || a.name.localeCompare(b.name, 'ja'));
+      nav.update(groups.map((g) => ({ id: g.categoryId ?? '', name: g.name })));
       groupsEl.innerHTML =
         `<p class="note">${t('{n}品目', { n: items.length })}</p>` +
         groups
           .map(
             (g) => `
-          <section>
+          <section data-cat="${g.categoryId ?? ''}">
             <h2 class="section-title">${esc(t(g.name))}</h2>
             <ul class="list">${g.items
               .map((it) => itemRowHtml(it, productById.get(it.productId), { bestStores, storeById, storeId }))
@@ -144,6 +144,10 @@ export function mount(el) {
           .join('');
     }
   );
+  return () => {
+    stop();
+    nav.destroy();
+  };
 }
 
 /** チェックの丸とレ点（SVG で描く。疑似要素の位置合わせは端末で崩れやすいため） */
@@ -177,7 +181,7 @@ function itemRowHtml(it, product, { bestStores, storeById, storeId } = {}) {
         ${badges.length ? `<span class="stock-meta">${badges.join('')}</span>` : ''}
       </button>
       ${bestHtml}
-      <span class="item-qty">${it.quantity}<small>${esc(it.unit ?? '')}</small></span>
+      <span class="item-qty">${it.quantity}</span>
     </li>`;
 }
 
@@ -200,58 +204,51 @@ async function buy(id, state) {
   toast(t('「{name}」購入済み', { name: undo.item.name }), { actions });
 }
 
-/** リストの項目を編集するシート */
+/**
+ * リストの項目を編集するシート。直した時点で保存する。
+ * リストから外す時は、一覧でチェックを付ける
+ */
 function openItemSheet(item, state) {
   if (!item) return;
   const isTemp = !item.productId;
   const body = `
     <form novalidate>
-      ${stepperField({ name: 'quantity', label: t('数量'), value: item.quantity, suffix: item.unit ?? '' })}
-      ${
-        isTemp ? categorySelect(state.categories, item.categoryId) : ''
-      }
-      ${item.productId ? '<div class="stack" data-prices style="margin-top:18px"></div>' : ''}
-      ${
-        isTemp
-          ? `<div class="field" style="margin-top:18px">
-               <button type="button" class="btn btn-block" data-add-price>${t('＋ 価格を記録')}</button>
-               <p class="note">${t('記録すると、在庫を管理しない商品として登録され、次からはここで価格を見られます。')}</p>
-             </div>`
-          : ''
-      }
-      <div class="form-actions">
-        <button type="submit" class="btn btn-primary btn-block">${t('保存')}</button>
-        <button type="button" class="btn-danger-text" data-remove>${t('今回は買わない（リストから削除）')}</button>
-      </div>
-    </form>`;
+      ${stepperField({ name: 'quantity', label: t('数量'), value: item.quantity })}
+      ${isTemp ? categorySelect(state.categories, item.categoryId) : ''}
+    </form>
+    <div class="stack" style="margin-top:18px" ${isTemp ? '' : 'data-prices'}>
+      ${isTemp ? `<button type="button" class="btn btn-block" data-add-price>${t('＋ 価格を記録')}</button>` : ''}
+    </div>`;
   let stopPrices = null;
-  const sheet = openSheet({ title: item.name, body, onClose: () => stopPrices?.() });
+  const sheet = openSheet({
+    title: item.name,
+    body,
+    onClose: () => {
+      stopPrices?.();
+      auto.flush();
+    },
+  });
   const form = sheet.el.querySelector('form');
   bindSteppers(form);
+  const auto = bindAutosave(form, () => updateItem(item.id, formValues(form)), { onEnter: () => sheet.close() });
+
   // 商品に紐づく項目なら、お店ごとの価格をその場で見て直せるようにする
-  const priceBox = form.querySelector('[data-prices]');
+  const priceBox = sheet.el.querySelector('[data-prices]');
   if (priceBox) stopPrices = mountProductPrices(priceBox, item.productId, { addClass: 'btn btn-block' });
 
-  // 手動で足した項目（商品マスタにない物）からも価格を記録できるようにする
-  form.querySelector('[data-add-price]')?.addEventListener('click', () => {
+  // 手動で足した項目（商品マスタにない物）からも価格を記録できるようにする。カテゴリはリストで選んだ物を引き継ぐ
+  sheet.el.querySelector('[data-add-price]')?.addEventListener('click', () => {
+    const categoryId = form.elements.namedItem('categoryId')?.value ?? item.categoryId;
     sheet.close();
     openPriceSheet({
       productName: item.name,
+      categoryId,
       storeId: state.storeId ?? undefined,
-      onSaved: (record) => updateItem(item.id, { productId: record.productId }),
+      onSaved: async (record) => {
+        const p = await getProduct(record.productId);
+        await updateItem(item.id, { productId: record.productId, categoryId: p?.categoryId ?? categoryId });
+      },
     });
-  });
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const v = formValues(form);
-    await updateItem(item.id, isTemp ? v : { quantity: v.quantity });
-    sheet.close();
-  });
-  form.querySelector('[data-remove]').addEventListener('click', async () => {
-    const undo = await removeItem(item.id);
-    sheet.close();
-    toast(t('「{name}」を削除しました', { name: item.name }), { actions: [{ label: t('元に戻す'), onClick: () => undoPurchased(undo) }] });
   });
 }
 

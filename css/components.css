@@ -253,7 +253,6 @@ html.sheet-open { overflow: hidden; }
   line-height: 1;
 }
 .stepper-btn:active { background: var(--accent-soft); }
-.stepper-suffix { color: var(--text-sub); }
 
 /* ===== 在庫一覧 ===== */
 .stock-row { gap: 8px; }
@@ -288,7 +287,6 @@ html.sheet-open { overflow: hidden; }
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
 }
-.qty-value small { display: block; font-size: calc(11px * var(--fs, 1)); font-weight: 400; color: var(--text-sub); }
 .stock-summary { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* ===== 右下の追加ボタン ===== */
@@ -402,7 +400,6 @@ html.sheet-open { overflow: hidden; }
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
 }
-.item-qty small { display: block; font-size: calc(12px * var(--fs, 1)); font-weight: 400; color: var(--text-sub); }
 
 /* ===== 切り替えボタン ===== */
 .segmented {
@@ -421,7 +418,7 @@ html.sheet-open { overflow: hidden; }
   font-weight: 600;
   color: var(--text-sub);
 }
-.segmented button[aria-selected="true"] {
+.segmented button[aria-selected="true"], .segmented button[aria-checked="true"] {
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
@@ -527,28 +524,9 @@ html.sheet-open { overflow: hidden; }
 .more-nutrients summary { min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; }
 .nut-field + .nut-field { margin-top: 12px; }
 
-/* ===== 在庫の「リストへ」ボタン ===== */
+/* ===== 在庫の行 ===== */
 .stock-row { padding-right: 8px !important; }
 .qty .stepper-btn { width: 40px; height: 40px; }
-.cart-btn {
-  flex: none;
-  width: 48px;
-  min-height: 48px;
-  padding: 2px 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  color: var(--text-sub);
-  font-size: calc(9.5px * var(--fs, 1));
-  font-weight: 700;
-}
-.cart-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.cart-btn.is-listed { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .food-results .row-button .grow { gap: 2px; }
 
 /* ===== 食事（栄養・食費） ===== */
@@ -637,8 +615,6 @@ html.sheet-open { overflow: hidden; }
 .more-nutri summary::-webkit-details-marker { display: none; }
 .more-nutri summary::after { content: "▾"; font-size: calc(12px * var(--fs, 1)); transition: transform 0.15s; }
 .more-nutri[open] summary::after { transform: rotate(180deg); }
-.font-levels button { min-height: 44px; }
-.font-levels button[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
 
 /* 栄養の行：1行目に名前と量、2行目にバーと判定 */
 .nutri-row {
@@ -682,21 +658,6 @@ html.sheet-open { overflow: hidden; }
 }
 .stock-row .drag-handle { margin-left: -10px; margin-right: -4px; }
 
-/* ===== テーマ選択 ===== */
-.theme-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.theme-swatch {
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 8px 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
-  font-size: calc(13px * var(--fs, 1)); color: var(--text);
-}
-.theme-swatch .sw {
-  width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgb(0 0 0 / 0.12);
-  display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; padding: 9px; gap: 3px;
-}
-.theme-swatch .sw i { border-radius: 50%; }
-.theme-auto .sw { padding: 0; gap: 0; }
-.theme-auto .sw i { border-radius: 0; }
-.theme-swatch[aria-checked="true"] { border: 2px solid var(--accent); padding: 7px 3px; font-weight: 700; }
 .food-actions { display: flex; flex-direction: column; gap: 6px; align-self: center; }
 .food-actions .icon-btn { min-width: 76px; height: 36px; padding: 0 8px; font-size: calc(14px * var(--fs, 1)); }
 .concern-grid { grid-template-columns: repeat(3, 1fr) !important; }
@@ -772,7 +733,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .tabbar a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
 .badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .chips .badge { white-space: normal; }
-.choice > span, .theme-swatch { overflow-wrap: anywhere; min-width: 0; }
+.choice > span { overflow-wrap: anywhere; min-width: 0; }
 .nutri-foot { flex-wrap: wrap; gap: 0 8px; }
 .cost-main > div { min-width: 0; }
 .toast-text { white-space: nowrap; }
@@ -780,14 +741,6 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .chip-btn { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-head { min-width: 0; }
 .food-row .grow, .compare-row .grow { min-width: 0; }
-.qty-value small { max-width: 4.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* テーマ選択：小さな丸を横に並べて、縦に間延びしないように */
-.theme-grid { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)) !important; gap: 4px !important; }
-.theme-swatch { padding: 6px 2px !important; gap: 2px !important; border-color: transparent !important; background: none !important; font-size: calc(11.5px * var(--fs, 1)) !important; }
-.theme-swatch .sw { width: 30px !important; height: 30px !important; padding: 6px !important; gap: 2px !important; }
-.theme-auto .sw { padding: 0 !important; gap: 0 !important; }
-.theme-swatch[aria-checked="true"] { border: 2px solid var(--accent) !important; padding: 4px 0 !important; }
 
 .meal-tabs button { font-size: calc(15px * var(--fs, 1)); }
 /* 下のタブは文字サイズ設定に関係なく固定（6つを1行に収めるため）。1fr だと長い語で列が広がるので minmax(0,1fr) */
@@ -797,15 +750,6 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 /* 体の悩みボタン：英語の長い語でも枠内で折り返す */
 .concern-grid { grid-template-columns: repeat(auto-fill, minmax(min(96px, 100%), 1fr)) !important; }
 .concern { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
-/* 数量の下の単位：長い単位名でも名前の幅を奪いすぎない */
-.item-qty { max-width: 34%; min-width: 0; }
-.item-qty small, .qty-value small { max-width: 5.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0 auto; }
-/* テーマ：6列固定で2段に収める（11種類）。名前は1行、収まらない時は … */
-.theme-grid { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 2px !important; }
-.theme-swatch { font-size: 11px !important; }
-.theme-swatch .sw { flex: none; }
-.theme-swatch .th-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 359px) { .theme-swatch { font-size: 10px !important; padding-left: 0 !important; padding-right: 0 !important; } }
 /* 言語：ボタン内で折り返さない */
 .lang-options button { white-space: nowrap; }
 /* 狭い画面（iPhone SE など）では、在庫の名前を1行目、数量ボタンを2行目にする */
@@ -925,9 +869,9 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 /* v1.9：名前とメモは1行。はみ出す分は … */
 .plan-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plan-title .plan-memo { display: inline; margin-left: 0.6em; white-space: nowrap; }
-/* リンクは金額の右（リンクのない行も同じ幅を空けて金額をそろえる） */
+/* リンクは金額の左。リンクのない行は幅を空けず、金額の右端はどの行もそろう */
 .plan-side { flex-direction: row; align-items: center; align-self: center; padding-top: 0; gap: 2px; }
-.plan-link { height: 32px; width: 30px; margin: 0 -6px 0 0; }
+.plan-link { height: 36px; width: 32px; margin: 0; }
 .plan-link svg { width: 18px; height: 18px; }
 /* 行の中は上下中央にそろえる */
 .plan-row { align-items: center !important; }
@@ -940,16 +884,6 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .gb-h1 .gb-input { font-size: max(16px, calc(20px * var(--fs, 1))); }
 .gb-h2 .gb-input, .gb-h3 .gb-input { font-size: max(16px, calc(17px * var(--fs, 1))); }
 .goal-editor { font-size: max(16px, calc(16px * var(--fs, 1))); }
-/* テーマ：1行で横にスクロール */
-.theme-grid {
-  display: flex !important; gap: 4px !important; overflow-x: auto; overscroll-behavior-x: contain;
-  margin: 0 calc(var(--gap) * -1); padding: 2px var(--gap) 6px; scroll-padding-inline: var(--gap);
-  -webkit-overflow-scrolling: touch; scrollbar-width: none;
-}
-.theme-grid::-webkit-scrollbar { display: none; }
-.theme-swatch { flex: 0 0 60px; }
-@media (max-width: 359px) { .theme-swatch { flex-basis: 54px; } }
-
 /* ===== 一覧の共通ルール（v1.10：家計の一覧に合わせて全画面をそろえる） =====
    1行：最小 44px・上下 2px。名前 17px（標準の太さ）、数量・金額 17px 太字、補足 13px。
    名前と補足は横に並べ、はみ出す分は … （縦に伸ばさない） */
@@ -961,22 +895,17 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .list .sub, .stock-meta, .compact-name .note, .plan-memo, .price-line { font-size: var(--fz-sub); }
 .badge { font-size: calc(12px * var(--fs)); padding: 1px 7px; }
 .item-qty, .qty-value, .plan-price, .plan-side .plan-price, .compare-price { font-size: var(--fz-num); font-weight: 700; }
-.item-qty small, .qty-value small { font-size: calc(11px * var(--fs)); }
 
 /* 買い物リスト：名前とタグを1行に */
 .item-main { flex-direction: row; align-items: center; gap: 6px; padding: 2px 0; min-height: 40px; }
 .item-main .item-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item-main .stock-meta { flex: none; flex-wrap: nowrap; }
 .item-row .check { width: 40px; height: 40px; }
-/* 数量と単位は横に並べる（2パック） */
-.item-qty { display: flex; align-items: baseline; justify-content: flex-end; gap: 2px; line-height: 1.2; }
-.item-qty small { display: inline; margin: 0; }
 
 /* 在庫：名前と目標を詰めて2行に収める */
 .stock-main { padding: 2px 0; }
 .stock-name { line-height: 1.3; }
 .stock-meta { line-height: 1.3; gap: 2px 8px; }
-.cart-btn { min-height: 40px; }
 /* 在庫の目標・不足は1行（折り返して行が高くならないように） */
 .stock-row .stock-meta { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
 .stock-row .stock-meta > * { flex: none; }
@@ -996,16 +925,15 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .compare-row .compare-main { flex: 1; min-width: 0; }
 .compare-row .compare-main .badge { margin-left: 6px; }
 .compare-row .icon-btn { min-height: 36px; }
-/* v1.13 価格：そのままの値段（780円/パック）を大きく、内容量あたり（78円/100g）を小さく下に */
+/* v1.13 価格：そのままの値段（780円）を大きく、内容量あたり（78円/100g）を小さく下に */
 .compare-price { display: flex; flex-direction: column; align-items: flex-end; flex: none; text-align: right; line-height: 1.25; white-space: nowrap; }
 .compare-main-price { font-size: var(--fz-num); font-weight: 700; font-variant-numeric: tabular-nums; }
-.compare-main-price small { display: inline; margin-left: 1px; font-size: calc(11px * var(--fs)); font-weight: 400; color: var(--text-sub); }
 .compare-sub { font-size: var(--fz-sub); font-weight: 400; color: var(--text-sub); font-variant-numeric: tabular-nums; }
 .row-button .compare-main { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
 .row-button .compare-main > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ===== 家計簿（v1.15） ===== */
-/* 切り替え（.tab-seg）がある画面だけ、カテゴリ見出しをその下に固定する */
+/* 切り替え（.tab-seg）がある画面だけ、カテゴリの一覧をその下に固定する */
 .screen { --seg-h: 0px; }
 .screen[data-route="list"], .screen[data-route="budget"], .screen[data-route="meals"] { --seg-h: 62px; }
 
@@ -1016,13 +944,21 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   padding: 8px var(--gap);
   background: var(--bg);
 }
-/* カテゴリの見出しも、その下に固定して「今どこを見ているか」が分かるようにする */
-.list-head {
+/* カテゴリの一覧（ページ内リンク）。全部を折り返して並べ、スクロールしても上に残す */
+.cat-nav {
   position: sticky; top: calc(var(--header-h) + var(--safe-top) + var(--seg-h)); z-index: 5;
-  margin: 0 calc(var(--gap) * -1) 8px;
-  padding: 6px var(--gap);
+  display: flex; flex-wrap: wrap; gap: 5px;
+  margin-inline: calc(var(--gap) * -1);
+  padding: 6px var(--gap) 8px;
   background: var(--bg);
+  border-bottom: 1px solid var(--border);
 }
+.cat-nav button {
+  min-height: 32px; padding: 0 9px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+  color: var(--text); font-size: calc(15px * var(--fs)); line-height: 1.2; white-space: nowrap;
+}
+.cat-nav button[aria-current] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 
 /* 月の切り替え */
 .month-nav { display: flex; align-items: center; gap: 8px; }
@@ -1049,7 +985,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .kb-bar-used.is-over { background: var(--danger); }
 .kb-bar-goal { background: var(--warn-bar); }
 .kb-free-note { font-size: var(--fz-sub); color: var(--text-sub); }
-.kb-notice { margin-top: 12px; }
+.kb-setup { margin-top: 12px; }
 
 /* 予備費 */
 .kb-reserve .kb-free-head { margin-bottom: 2px; }
@@ -1058,7 +994,6 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .kb-reserve-btns { display: flex; gap: 8px; margin-top: 8px; }
 .kb-reserve.is-over .kb-free-head strong { color: var(--danger); }
 .kb-reserve-check { margin-top: 10px; }
-.kb-reserve-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 
 /* 入力欄の下に出す候補（最大3件） */
 .suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -1078,8 +1013,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 }
 
 /* 円グラフ（ドーナツ）。名前は輪の上に出す */
-.kb-donut-wrap { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 10px; }
-.kb-donut { align-self: center; width: 180px; height: 180px; }
+.kb-donut { display: block; width: 190px; height: 190px; margin: 4px auto 0; }
 .kb-slice-label {
   fill: #fff; font-size: 3.1px; font-weight: 700; text-anchor: middle; dominant-baseline: middle;
   paint-order: stroke; stroke: rgb(0 0 0 / 0.3); stroke-width: 0.5px; stroke-linejoin: round;
@@ -1109,16 +1043,23 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .kb-amount { flex: none; font-size: var(--fz-num); font-weight: 700; font-variant-numeric: tabular-nums; }
 .kb-row.is-income .kb-amount { color: var(--accent); }
 
-/* カレンダー */
-.kb-cal-dow, .kb-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
-.kb-cal-dow { margin-bottom: 2px; font-size: calc(11px * var(--fs)); color: var(--text-sub); text-align: center; }
+/* カレンダー：すき間も角丸もない、罫線だけの表 */
+.kb-cal-dow, .kb-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.kb-cal-dow { margin-bottom: 4px; font-size: calc(11px * var(--fs)); color: var(--text-sub); text-align: center; }
+.kb-cal { border-top: 1px solid var(--border); border-left: 1px solid var(--border); background: var(--surface); }
+.kb-cal > li { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .kb-cal-cell button {
   display: flex; flex-direction: column; align-items: center; gap: 1px;
-  width: 100%; min-height: 46px; padding: 3px 1px;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+  width: 100%; min-height: 50px; padding: 3px 1px;
+  border: none; border-radius: 0; background: none;
 }
-.kb-cal-cell.is-today button { border-color: var(--accent); }
-.kb-cal-d { font-size: calc(11px * var(--fs)); color: var(--text-sub); }
+.kb-cal-cell button:active { background: var(--accent-soft); }
+.kb-cal-pad { background: var(--bg); }
+.kb-cal-cell.is-today .kb-cal-d { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.kb-cal-d {
+  min-width: 20px; padding: 0 4px; border-radius: 10px; line-height: 18px; text-align: center;
+  font-size: calc(12px * var(--fs)); color: var(--text-sub);
+}
 .kb-cal-sum {
   width: 100%; font-size: calc(10px * var(--fs)); font-weight: 600; line-height: 1.2;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
@@ -1204,16 +1145,10 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .section-title.sub { margin-top: 10px; font-size: var(--fz-sub); color: var(--text-sub); }
 .cat-list .row-button { gap: 10px; }
 
-/* 価格：最安のお店は商品名の前。金額は単位の幅を固定して右端をそろえる */
-.best-mark { display: inline-flex; flex: none; gap: 2px; min-width: 22px; }
-.compare-price { display: flex; flex-direction: column; align-items: flex-end; }
-.cp-num { font-variant-numeric: tabular-nums; }
-.compare-main-price .cp-unit, .compare-sub .cp-unit {
-  display: inline-block; min-width: 3.6em; text-align: left; color: var(--text-sub);
-}
-@media (max-width: 360px) {
-  .compare-main-price .cp-unit, .compare-sub .cp-unit { min-width: 2.8em; }
-}
+/* 価格：最安のお店は商品名の前。お店が何件でも幅は同じにして、商品名の位置をそろえる */
+.best-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 22px; }
+.store-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; width: 20px; }
+.store-dots i { width: 9px; height: 9px; border-radius: 50%; }
 
 /* 家計の予定・目標：≡ の位置を文字の高さに合わせる */
 .plan-row .drag-handle { align-self: center; margin-left: 2px; }
@@ -1246,13 +1181,8 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .icon-pick button[aria-checked="true"] { border-color: var(--accent); }
 .kb-per { margin-left: 1px; font-size: var(--fz-sub); font-weight: 400; color: var(--text-sub); }
 
-/* 円グラフを2つ並べる（固定費を除く／固定費込み） */
 /* 円グラフの模様（固定費の斜線）の定義置き場。描画はしない */
 .kb-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
-.kb-donuts { display: flex; gap: 10px; justify-content: center; margin-top: 10px; }
-.kb-donut-one { flex: 1 1 0; min-width: 0; margin: 0; text-align: center; }
-.kb-donut-one .kb-donut { width: 100%; max-width: 160px; height: auto; }
-.kb-donut-one figcaption { margin-top: 2px; font-size: var(--fz-sub); color: var(--text-sub); }
 .kb-legend { margin-top: 10px; }
 
 /* 円グラフの下の凡例：左＝支出、右＝固定費の2列 */
@@ -1263,6 +1193,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   margin: 0 0 4px; padding-bottom: 4px; border-bottom: 1px solid var(--border);
   font-size: var(--fz-sub); color: var(--text-sub); font-weight: 600;
 }
+.kb-legend-head > span { display: inline-flex; align-items: center; gap: 2px; }
 .kb-legend-head strong { color: var(--text); }
 .kb-legend-cols .kb-legend { margin-top: 0; }
 .kb-legend-cols .kb-legend li { min-height: 0; }
@@ -1291,10 +1222,9 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .kb-year-m { font-size: calc(10px * var(--fs, 1)); color: var(--text-sub); }
 .kb-year button.is-current .kb-year-m { color: var(--text); font-weight: 700; }
 
-/* 貯金目標・カテゴリ編集・固定費への入口 */
-.chip-edit { padding: 0 10px; border-style: dashed; }
-.chip-edit svg { display: block; width: 17px; height: 17px; fill: none; stroke: var(--text-sub); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.kb-fixed-link { margin-top: 10px; }
+/* カテゴリ編集への入口 */
+.chip-edit { justify-content: center; padding: 0 10px; border-style: dashed; }
+.chip-edit svg { display: block; width: 15px; height: 15px; fill: none; stroke: var(--text-sub); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 横並びの水平ぞろえ（v1.17.1 で見直し）
    入力欄・ボタン・単位・チェックなど、高さの違う部品が並ぶところを中央でそろえる */
@@ -1314,5 +1244,37 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .kb-stats li > span { display: inline-flex; align-items: center; justify-content: center; gap: 2px; }
 /* 見出しの横の編集アイコン。見出しの文字と同じ行の中央でそろえる */
 .kb-stats li > span, .kb-free-head > span:first-child { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
-.stat-edit { flex: none; padding: 0; border: none; background: none; line-height: 0; }
-.stat-edit svg { width: 14px; height: 14px; fill: none; stroke: var(--text-sub); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.stat-edit { flex: none; margin: -10px; margin-left: -6px; padding: 10px; border: none; background: none; line-height: 0; }
+.stat-edit svg { width: 13px; height: 13px; fill: none; stroke: var(--text-sub); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ===== v1.22 ===== */
+/* 現在・目標を横に並べる */
+.stepper-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.stepper-pair .field { margin-top: 0; min-width: 0; }
+.stepper-pair .stepper { gap: 4px; }
+.stepper-pair .stepper input { flex: 1; width: 0; min-width: 0; padding: 0 2px; }
+.stepper-pair .stepper-btn { flex: none; width: 42px; }
+[data-new-product] { margin-top: 18px; }
+/* 見出し（legend）の「任意」も、ほかの項目と同じ大きさにする */
+.form-section .optional { font-weight: 400; color: var(--text-sub); font-size: calc(13px * var(--fs)); }
+/* 一覧の下に続くボタン */
+.after-list { margin-top: 20px; }
+.tx-tags { display: flex; gap: 6px; margin-bottom: 4px; }
+/* 記録：日付とメモの高さをそろえる（日付は iPhone で中身の高さに引っぱられるため、高さを決め打ちする） */
+.quick-form .quick-row .input, .date-row .input {
+  height: 44px; min-height: 44px; padding-block: 0; line-height: 1.2;
+}
+.quick-form .quick-date, .date-row input[type="date"] { display: flex; align-items: center; }
+input[type="date"]::-webkit-date-and-time-value { margin: 0; }
+/* 予定：≡・チェック・アイコンの間隔をそろえる */
+.plan-row .row-button { margin-left: -5px; }
+/* 予定：置く場所の線 */
+.plan-row.drop-above { box-shadow: inset 0 3px 0 var(--accent); }
+.plan-row.drop-below { box-shadow: inset 0 -3px 0 var(--accent); }
+/* 食材の提案：枠線との間隔（一覧の共通ルールより詳しく書いて優先させる） */
+.list > li.food-row { padding: 14px var(--gap) !important; gap: 14px; }
+.food-row .food-actions { gap: 8px; }
+/* 選んだ提案まで動いた時に、上の切り替えに隠れないようにする */
+#recommendation { scroll-margin-top: calc(var(--seg-h) + 4px); }
+/* 描き直しの時は js/ui/scrollKeep.js で位置を保つ。ブラウザの自動調整と二重に動かないようにする */
+html { overflow-anchor: none; }

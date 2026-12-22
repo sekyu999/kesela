@@ -106,7 +106,7 @@ export function mount(el) {
       .join(' ');
     const label = t({ heading: '見出し', todo: 'ToDo', bullet: '箇条書き', number: '番号付き', text: '本文' }[b.type]);
     const placeholder =
-      blocks.length === 1 && !b.text ? esc(t('目標を書く（# で見出し、[] で ToDo、/ でメニュー）')) : '';
+      blocks.length === 1 && !b.text ? esc(t('目標を書く')) : '';
     const month =
       b.type === 'todo'
         ? (() => {

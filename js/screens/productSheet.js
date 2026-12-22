@@ -1,10 +1,9 @@
 // 商品の登録・編集シート（在庫画面と食事画面から開く）
-// 項目：基本（名前・カテゴリ・単位・在庫・目標）／内容量／毎日の量（朝昼晩）／栄養データ
+// 項目：基本（名前・カテゴリ・現在・目標）／内容量／毎日の量（朝昼晩）／栄養データ
 import { openSheet } from '../ui/sheet.js';
 import { stepperField, bindSteppers, bindErrorClear, clearError, showErrors, formValues } from '../ui/form.js';
 import { toast } from '../ui/toast.js';
 import { listCategories } from '../data/categoryRepo.js';
-import { listGroups } from '../data/groupRepo.js';
 import {
   getProduct,
   createProduct,
@@ -13,9 +12,8 @@ import {
   countRelated,
   ValidationError,
 } from '../data/productRepo.js';
-import { INVENTORY_UNITS } from '../domain/product.js';
 import { INPUT_UNITS, normalizeContent } from '../domain/units.js';
-import { MEALS, round2, formatStock } from '../domain/consumption.js';
+import { MEALS, round2 } from '../domain/consumption.js';
 import { openNutritionSheet, describeNutrition } from './nutritionSheet.js';
 import { esc } from '../lib/util.js';
 import { t } from '../lib/i18n.js';
@@ -24,17 +22,12 @@ import { t } from '../lib/i18n.js';
  * @param {string} [id] 指定すると編集、省略すると新規登録
  */
 export async function openProductSheet(id, defaults = {}) {
-  const [product, categories, groups] = await Promise.all([id ? getProduct(id) : null, listCategories(), listGroups()]);
+  const [product, categories] = await Promise.all([id ? getProduct(id) : null, listCategories()]);
   if (id && !product) return;
-  const myGroups = product ? groups.filter((g) => g.members.some((m) => m.productId === product.id)) : [];
-  const groupNote = myGroups.length
-    ? `<p class="note">${t('グループ「{names}」の分も足して計算します。', { names: myGroups.map((g) => esc(g.name)).join(t('」「')) })}</p>`
-    : '';
 
   const v = product ?? {
     name: '',
     categoryId: '',
-    inventoryUnit: '',
     currentStock: 0,
     targetStock: 1,
     packageContent: null,
@@ -44,7 +37,6 @@ export async function openProductSheet(id, defaults = {}) {
     nutrition: null,
     trackStock: defaults.trackStock ?? true,
   };
-  const stockNow = v.currentStock;
   let nutrition = v.nutrition ?? null;
   const c = v.consumption ?? {};
   const showNum = (n) => (n ? String(n) : '');
@@ -69,27 +61,16 @@ export async function openProductSheet(id, defaults = {}) {
       </div>
 
       <div class="field">
-        <label for="f-inventoryUnit">${t('数える単位')}</label>
-        <input id="f-inventoryUnit" name="inventoryUnit" class="input" value="${esc(v.inventoryUnit)}"
-               placeholder="${t('パック、本 など')}" autocomplete="off">
-        <div class="chips">
-          ${INVENTORY_UNITS.map((u) => `<button type="button" class="chip" data-unit="${esc(t(u))}">${esc(t(u))}</button>`).join('')}
-        </div>
-        <p class="field-error" data-error-for="inventoryUnit"></p>
-      </div>
-
-      <div class="field">
         <label class="check-row"><input type="checkbox" name="trackStock" value="1" ${v.trackStock === false ? '' : 'checked'}>${t('在庫を管理する')}</label>
-        <p class="note">${t('外すと在庫画面に出ず、買い物リストにも自動で入りません。価格だけ記録したい物に使います。')}</p>
       </div>
 
-      <div data-stock-fields>
-        ${stepperField({ name: 'currentStock', label: t('今ある数'), value: stockNow, suffix: v.inventoryUnit })}
-        ${stepperField({ name: 'targetStock', label: t('常に置いておきたい数（目標）'), value: v.targetStock, suffix: v.inventoryUnit })}
+      <div class="stepper-pair" data-stock-fields>
+        ${stepperField({ name: 'currentStock', label: t('現在'), value: v.currentStock })}
+        ${stepperField({ name: 'targetStock', label: t('目標'), value: v.targetStock })}
       </div>
 
       <div class="field">
-        <label for="f-packageContent">${t('1{unit}に入っている量', { unit: `<span data-inv-unit>${esc(v.inventoryUnit || t('つ'))}</span>` })} <span class="optional">${t('任意')}</span></label>
+        <label for="f-packageContent">${t('入っている量')} <span class="optional">${t('任意')}</span></label>
         <div class="row">
           <input id="f-packageContent" name="packageContent" class="input grow" inputmode="decimal"
                  value="${v.packageContent ?? ''}" placeholder="${t('例：卵10個入り→10、牛乳→1000')}" autocomplete="off">
@@ -102,7 +83,6 @@ export async function openProductSheet(id, defaults = {}) {
 
       <fieldset class="form-section">
         <legend>${t('毎日食べる量')} <span class="optional">${t('任意')}</span></legend>
-        ${groupNote}
         <div class="meal-grid">
           ${MEALS.map(
             (m) => `<div class="meal-input">
@@ -161,14 +141,11 @@ export async function openProductSheet(id, defaults = {}) {
 
   /** 単位の表示・ヒントを入力に合わせて更新 */
   function sync() {
-    const inv = el('inventoryUnit').value.trim();
     const contentText = el('packageContent').value.trim();
     const content = contentText ? normalizeContent(Number(contentText), el('packageContentUnit').value) : null;
-    const intake = content ? content.unit : inv || '個';
-    form.querySelectorAll('.stepper-suffix').forEach((s) => (s.textContent = inv));
-    form.querySelectorAll('[data-inv-unit]').forEach((s) => (s.textContent = inv || t('つ')));
+    const intake = content ? content.unit : '個';
     form.querySelectorAll('[data-intake-unit]').forEach((s) => (s.textContent = t(intake)));
-    // 重さの欄は、個・パックなどで量を入れる場合に必要
+    // 重さの欄は、個で量を入れる場合に必要
     form.querySelector('#weight-field').hidden = intake === 'g' || intake === 'ml';
 
     const daily = MEALS.reduce((s, m) => s + (Number(el(`c_${m.key}`).value) || 0), 0);
@@ -181,24 +158,13 @@ export async function openProductSheet(id, defaults = {}) {
     const target = Number(el('targetStock').value) || 0;
     const days = perDayStock ? Math.floor(target / perDayStock + 1e-9) : 0;
     hint.textContent =
-      t('1日 {amount}{unit}（{stock}{inv}）', {
-        amount: round2(daily),
-        unit: t(intake),
-        stock: formatStock(round2(perDayStock)),
-        inv,
-      }) + (target ? t('・目標 {target}{inv} で約{days}日分', { target, inv, days }) : '');
+      t('1日 {amount}{unit}', { amount: round2(daily), unit: t(intake) }) +
+      (target && el('trackStock').checked ? t('・目標の{target}で約{days}日分', { target, days }) : '');
   }
 
   form.addEventListener('input', sync);
   form.addEventListener('change', sync);
   form.addEventListener('click', (e) => {
-    const chip = e.target.closest('[data-unit]');
-    if (chip) {
-      el('inventoryUnit').value = chip.dataset.unit;
-      clearError(form, 'inventoryUnit');
-      sync();
-    }
-    if (e.target.closest('[data-step]')) sync();
     if (e.target.closest('[data-nutrition]')) {
       openNutritionSheet({
         current: nutrition,

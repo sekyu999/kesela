@@ -114,12 +114,11 @@ export function mount(el) {
     if (!nutriState) {
       inner = '';
     } else if (nutriState.reason === 'no-profile') {
-      inner = `<p class="note">${t('からだの情報を設定すると、毎日食べる物の栄養からおすすめを出します。')}</p>
-        <button type="button" class="chip-btn" data-act="profile" style="margin-top:6px">${t('からだの情報')}</button>`;
+      inner = `<button type="button" class="chip-btn" data-act="profile">${t('からだの情報を設定')}</button>`;
     } else if (nutriState.reason === 'no-daily') {
-      inner = `<p class="note">${t('食事タブで毎日食べる物を登録すると、栄養からおすすめを出します。')}</p>`;
+      inner = '';
     } else if (!nutriState.off.length) {
-      inner = `<p class="note">${t('エネルギー・たんぱく質・脂質・炭水化物は目標の範囲です。')}</p>`;
+      inner = `<p class="note">${t('目標の範囲です')}</p>`;
     } else {
       inner = `<div class="advice-list">${nutriState.off
         .map(
@@ -157,7 +156,6 @@ export function mount(el) {
       const r = await addManualItem({
         name: food.name,
         quantity: 1,
-        unit: food.unit,
         categoryId: cat?.id ?? null,
         source: 'health',
       });
@@ -196,7 +194,6 @@ export function mount(el) {
       await createProduct({
         name: food.name,
         categoryId: cat?.id,
-        inventoryUnit: food.unit,
         currentStock: 0,
         targetStock: 1,
         nutrition,

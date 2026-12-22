@@ -23,8 +23,8 @@ import { esc } from './lib/util.js';
  *   mount(el)       … el の中に画面を作る。片付け用の関数を返す（任意）
  */
 const ROUTES = { budget: kakeibo, list: shoppingTab, stock, meals, goals, settings };
-/** 以前の URL でも開けるようにする（#/health → 食事、#/prices → リストタブの価格） */
-const ALIASES = { health: 'meals', prices: 'list', stores: 'list' };
+/** 以前の URL でも開けるようにする（#/health → 食事、#/prices → リストタブの価格、#/stores → 設定） */
+const ALIASES = { health: 'meals', prices: 'list', stores: 'settings' };
 const DEFAULT_ROUTE = 'budget';
 
 const screenEl = document.getElementById('screen');
@@ -37,7 +37,7 @@ let cleanup = null;
 
 function currentRoute() {
   const raw = location.hash.replace(/^#\/?/, '').split('/')[0];
-  if (raw === 'prices' || raw === 'stores') shoppingTab.setSegment(raw);
+  if (raw === 'prices') shoppingTab.setSegment(raw);
   const key = ALIASES[raw] ?? raw;
   return key in ROUTES ? key : DEFAULT_ROUTE;
 }

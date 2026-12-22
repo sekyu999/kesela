@@ -31,3 +31,11 @@ export function colorPickerHtml(selected = 0, size = 10) {
       .join('')}
   </div>`;
 }
+
+/** 同じ値段のお店が複数ある時：頭文字を出さず、色の丸だけを1店分の幅に収める（最大4件） */
+export function storeDotsHtml(stores) {
+  return `<span class="store-dots">${stores
+    .slice(0, 4)
+    .map((s) => `<i style="background:var(--swatch-${(s.colorIndex ?? 0) + 1})"></i>`)
+    .join('')}</span><span class="visually-hidden">${esc(stores.map((s) => s.name).join(' / '))}</span>`;
+}

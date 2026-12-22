@@ -6,11 +6,11 @@ import { dailyCost, pricePerIntakeUnit } from '../js/domain/cost.js';
 // 成分表：鶏卵 全卵 生 / 糸引き納豆 / 精白米めし（100gあたり）
 const EGG100 = { energy: 142, protein: 12.2, fat: 10.2, carb: 0.4, fiber: 0, salt: 0.4, calcium: 46, iron: 1.5, vitA: 210, vitD: 3.8, vitB1: 0.06, vitB2: 0.37, vitC: 0 };
 const egg = {
-  id: 'egg', name: '卵', inventoryUnit: 'パック', packageContent: 10, packageContentUnit: '個', gramsPerUnit: 50,
+  id: 'egg', name: '卵', packageContent: 10, packageContentUnit: '個', gramsPerUnit: 50,
   consumption: { breakfast: 1, lunch: 0, dinner: 1 }, nutrition: { source: 'mext', per100g: EGG100 },
 };
 const rice = {
-  id: 'rice', name: 'ご飯', inventoryUnit: '袋', packageContent: 5000, packageContentUnit: 'g',
+  id: 'rice', name: 'ご飯', packageContent: 5000, packageContentUnit: 'g',
   consumption: { breakfast: 150, lunch: 150, dinner: 150 }, nutrition: { source: 'mext', per100g: { ...EGG100, energy: 156, vitD: null } },
 };
 
@@ -28,7 +28,7 @@ test('g の商品は重さ不要、個の商品は1個の重さが必要', () =>
 });
 
 test('合計：不明な値・計算できない商品を区別する', () => {
-  const noNut = { id: 'x', name: 'お菓子', inventoryUnit: '袋', consumption: { breakfast: 0, lunch: 1, dinner: 0 }, nutrition: null };
+  const noNut = { id: 'x', name: 'お菓子', consumption: { breakfast: 0, lunch: 1, dinner: 0 }, nutrition: null };
   const noWeight = { ...egg, id: 'y', name: '卵2', gramsPerUnit: null };
   const s = sumNutrients([egg, rice, noNut, noWeight]);
   assert.equal(Math.round(s.totals.energy), 142 + 702);
@@ -89,7 +89,7 @@ test('食費：卵 1パック(10個) 228円・1日2個 → 1日45.6円・30日13
 });
 
 test('食費：店舗で容量が違えばその容量で割る', () => {
-  const milk = { id: 'm', inventoryUnit: '本', packageContent: 1000, packageContentUnit: 'ml', consumption: { breakfast: 200, lunch: 0, dinner: 0 } };
+  const milk = { id: 'm', packageContent: 1000, packageContentUnit: 'ml', consumption: { breakfast: 200, lunch: 0, dinner: 0 } };
   const recs = [
     { storeId: 'A', price: 238, quantity: 1, purchasedAt: '2026-11-01', createdAt: 'a', packageContent: 1000, packageContentUnit: 'ml' },
     { storeId: 'B', price: 218, quantity: 1, purchasedAt: '2026-11-01', createdAt: 'b', packageContent: 900, packageContentUnit: 'ml' },

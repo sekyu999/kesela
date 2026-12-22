@@ -6,13 +6,10 @@ export default {
   やりたい事: 'To do',
   '＋ 追加': '+ Add',
   '{n}か月分を見る': 'Show {n} months',
-  '右下の「＋ 追加」から、買いたい物・やりたい事を金額と月で登録できます。':
-    'Use “+ Add” at the bottom right to list things to buy or do, with a price and month.',
   '（過ぎた月）': ' (past)',
   '{name}を未完了に戻す': 'Mark {name} as not done',
   '{name}を済みにする': 'Mark {name} as done',
   '「{name}」を済みにしました': 'Done: {name}',
-  '{name}の月を移動': 'Move {name} to another month',
   '{month}に移動しました': 'Moved to {month}',
   やる: 'Do',
   買う: 'Buy',
@@ -30,4 +27,6 @@ export default {
   '「{name}」を削除しますか？': 'Delete “{name}”?',
   'http:// か https:// で始まる URL を入力してください': 'Enter a URL starting with http:// or https://',
   '{name}のリンクを開く': 'Open link for {name}',
+  // ---- v1.22 ----
+  'まだ予定がありません': 'No plans yet',
 };

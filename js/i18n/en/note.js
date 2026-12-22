@@ -6,7 +6,6 @@ export default {
   右へ: 'Indent',
   左へ: 'Outdent',
   'やる月：{month}': 'Month to do it: {month}',
-  '目標を書く（# で見出し、[] で ToDo、/ でメニュー）': 'Write a goal (# for a heading, [] for a to-do, / for the menu)',
 
   目標: 'Goals',
   書式: 'Format',
@@ -23,4 +22,6 @@ export default {
   箇条書き: 'Bullet',
   本文: 'Text',
   '目標を書く（# で見出し、[] で ToDo）': 'Write your goals (# for heading, [] for to-do)',
+  // ---- v1.22 ----
+  '目標を書く': 'Write a goal',
 };

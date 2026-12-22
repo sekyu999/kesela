@@ -6,11 +6,11 @@ import { sumNutrients } from '../js/domain/nutrition.js';
 import { dailyStockUse } from '../js/domain/consumption.js';
 
 const Z = { breakfast: 0, lunch: 0, dinner: 0 };
-const saba = { id: 'saba', name: 'サバ缶', inventoryUnit: '缶', packageContent: null, packageContentUnit: null, gramsPerUnit: 190, consumption: Z, nutrition: { per100g: { energy: 174 } } };
-const mune = { id: 'mune', name: '鶏むね', inventoryUnit: 'パック', packageContent: 600, packageContentUnit: 'g', consumption: Z, nutrition: { per100g: { energy: 105 } } };
-const broc = { id: 'broc', name: 'ブロッコリー', inventoryUnit: '株', packageContent: 250, packageContentUnit: 'g', consumption: { breakfast: 0, lunch: 0, dinner: 30 }, nutrition: { per100g: { energy: 37 } } };
-const tama = { id: 'tama', name: '玉ねぎ', inventoryUnit: '個', packageContent: null, packageContentUnit: null, gramsPerUnit: 200, consumption: Z };
-const nasu = { id: 'nasu', name: 'なす', inventoryUnit: '本', packageContent: null, packageContentUnit: null, gramsPerUnit: null, consumption: Z };
+const saba = { id: 'saba', name: 'サバ缶', packageContent: null, packageContentUnit: null, gramsPerUnit: 190, consumption: Z, nutrition: { per100g: { energy: 174 } } };
+const mune = { id: 'mune', name: '鶏むね', packageContent: 600, packageContentUnit: 'g', consumption: Z, nutrition: { per100g: { energy: 105 } } };
+const broc = { id: 'broc', name: 'ブロッコリー', packageContent: 250, packageContentUnit: 'g', consumption: { breakfast: 0, lunch: 0, dinner: 30 }, nutrition: { per100g: { energy: 37 } } };
+const tama = { id: 'tama', name: '玉ねぎ', packageContent: null, packageContentUnit: null, gramsPerUnit: 200, consumption: Z };
+const nasu = { id: 'nasu', name: 'なす', packageContent: null, packageContentUnit: null, gramsPerUnit: null, consumption: Z };
 
 const protein = { id: 'g1', name: '主菜', unit: 'serving', consumption: { breakfast: 0, lunch: 0, dinner: 1 },
   members: [{ productId: 'saba', servingAmount: 1 }, { productId: 'mune', servingAmount: 150 }] };
@@ -167,4 +167,28 @@ test('組み直し：分けたカテゴリの商品は番号・名前から振�
   assert.equal(guessPart({ name: '食パン' }, ['パン', '米', '麺']), 'パン');
   assert.equal(guessPart({ name: '切り身', nutrition: { source: 'mext', code: '10134', name: 'さけ' } }, ['肉', '魚']), '魚');
   assert.equal(guessPart({ name: '鶏むね肉', nutrition: { source: 'mext', code: '11220' } }, ['肉', '魚']), '肉');
+});
+
+test('グループの食費は、価格のある物だけの平均にする', async () => {
+  const { dailyCost } = await import('../js/domain/cost.js');
+  const rec = (productId, price, packageContent = null, packageContentUnit = null) => ({
+    id: productId, productId, storeId: 's', price, quantity: 1, packageContent, packageContentUnit, purchasedAt: '2026-12-01', createdAt: '1',
+  });
+  const run = (records) => {
+    const by = new Map(records.map((r) => [r.productId, [r]]));
+    return dailyCost(combineConsumption([saba, mune], [protein]).products, by, [protein]);
+  };
+  const saba200 = rec('saba', 200);
+  // 両方に価格がある：サバ缶1回 200円、鶏むね1回 150g × 1円 = 150円 → 平均 175円
+  assert.equal(Math.round(run([saba200, rec('mune', 600, 600, 'g')]).perMeal.dinner), 175);
+  // 鶏むねの価格がない：0円として平均（100円）せず、サバ缶だけの 200円
+  const one = run([saba200]);
+  assert.equal(Math.round(one.perMeal.dinner), 200);
+  assert.equal(Math.round(one.groupMeals.get('g1').dinner), 200);
+  assert.equal(one.noPrice.length, 0);
+  // どちらにもない：金額は出さず、「価格なし」に入れる
+  const none = run([]);
+  assert.equal(none.groupMeals.get('g1').dinner, null);
+  assert.equal(none.perDay, 0);
+  assert.deepEqual(none.noPrice.map((p) => p.id), ['saba', 'mune']);
 });

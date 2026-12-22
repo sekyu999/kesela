@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validatePlanInput, monthlyTotals, groupByMonth, addMonths, monthLabel, monthSections } from '../js/domain/plans.js';
+import { validatePlanInput, monthlyTotals, groupByMonth, addMonths, monthLabel, monthSections, placePlan } from '../js/domain/plans.js';
 
 const P = (kind, price, month, done = false) => ({ kind, title: 'x', price, month, done });
 
@@ -54,4 +54,22 @@ test('一覧の月の並び（今月から12か月は空でも出す・未定は
   assert.equal(s.find((g) => g.month === '2026-12').total, 20);
   assert.equal(s.find((g) => g.month === '2027-03').items.length, 0);
   assert.equal(monthSections([], '2026-11', 3).length, 4);
+});
+
+test('月の中は自分で並べた順。並べていない予定は今までどおり金額の大きい順', () => {
+  const O = (id, price, month, sortOrder) => ({ id, kind: 'buy', title: id, price, month, done: false, sortOrder });
+  const items = (list) => groupByMonth(list)[0].items.map((p) => p.id);
+  assert.deepEqual(items([O('a', 1, '2026-12'), O('b', 9, '2026-12')]), ['b', 'a']);
+  assert.deepEqual(items([O('a', 1, '2026-12', 1), O('b', 9, '2026-12', 2)]), ['a', 'b']);
+});
+
+test('ドラッグで置いた場所の並び（同じ月・別の月・絞り込み中）', () => {
+  const O = (id, month, sortOrder) => ({ id, kind: 'buy', title: id, price: 0, month, done: false, sortOrder });
+  const plans = [O('a', '2026-12', 1), O('b', '2026-12', 2), O('c', '2026-12', 3), O('x', null, 1)];
+  assert.deepEqual(placePlan(plans, 'c', '2026-12', { beforeId: 'a' }), ['c', 'a', 'b']);
+  assert.deepEqual(placePlan(plans, 'a', '2026-12', { afterId: 'c' }), ['b', 'c', 'a']);
+  assert.deepEqual(placePlan(plans, 'x', '2026-12', { beforeId: 'b', afterId: 'a' }), ['a', 'x', 'b', 'c']);
+  assert.deepEqual(placePlan(plans, 'a', '', { afterId: 'x' }), ['x', 'a']);
+  // b が絞り込みで隠れていて、見えている a のすぐ下に置いた時
+  assert.deepEqual(placePlan(plans, 'c', '2026-12', { afterId: 'a' }), ['a', 'c', 'b']);
 });

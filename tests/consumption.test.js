@@ -4,17 +4,17 @@ import { dailyStockUse, intakeUnit, formatStock, isDaily } from '../js/domain/co
 import { shortage } from '../js/domain/product.js';
 
 const egg = {
-  inventoryUnit: 'パック', packageContent: 10, packageContentUnit: '個',
+  packageContent: 10, packageContentUnit: '個',
   currentStock: 2, targetStock: 2,
   consumption: { breakfast: 1, lunch: 0, dinner: 1 },
 };
 
-test('入力単位：内容量があればその単位、なければ管理単位', () => {
+test('入力単位：内容量があればその単位、なければ個', () => {
   assert.equal(intakeUnit(egg), '個');
-  assert.equal(intakeUnit({ inventoryUnit: 'パック', packageContentUnit: null }), 'パック');
+  assert.equal(intakeUnit({ packageContentUnit: null }), '個');
 });
 
-test('1日に使う量：卵 10個入り・1日2個 → 0.2パック', () => {
+test('1日に使う量：卵 10個入り・1日2個 → 0.2', () => {
   assert.equal(dailyStockUse(egg), 0.2);
   assert.equal(isDaily(egg), true);
   assert.equal(isDaily({ ...egg, consumption: null }), false);

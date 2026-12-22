@@ -33,9 +33,9 @@ export async function openSavingsGoalSheet(month = thisMonth()) {
   async function render() {
     const goals = await getMeta(META.savingsGoal);
     const value = rawSavingsGoal(goals, target === 'month' ? month : null);
+    const everyMonth = rawSavingsGoal(goals, null); // その月の欄が空なら使われる額
     body.innerHTML = `
       <form novalidate>
-        <p class="sheet-lead">${t('ためたい額。決めると「自由に使えるお金」が出せます。')}</p>
         <div class="segmented" role="tablist">
           <button type="button" role="tab" data-target="default" aria-selected="${String(target === 'default')}">${t('毎月')}</button>
           <button type="button" role="tab" data-target="month" aria-selected="${String(target === 'month')}">${t('{month}だけ', { month: monthText(month, null) })}</button>
@@ -43,7 +43,7 @@ export async function openSavingsGoalSheet(month = thisMonth()) {
         <div class="field">
           <div class="row">
             <input name="savingsGoal" class="input grow" inputmode="numeric" value="${value ?? ''}"
-                   placeholder="${target === 'month' ? esc(t('空欄なら毎月の設定を使う')) : esc(t('例：50000'))}" autocomplete="off">
+                   placeholder="${target === 'month' ? (everyMonth ?? '') : esc(t('例：50000'))}" autocomplete="off">
             <span class="unit-suffix">${t('円')}</span>
           </div>
           <p class="field-error" data-error-for="savingsGoal"></p>
@@ -84,7 +84,6 @@ export async function openReserveSheet(month = thisMonth()) {
     title: t('予備費'),
     body: `
       <form novalidate>
-        <p class="sheet-lead">${t('ふだんの家計とは別に使ってよいお金。記録に「予備費」を付けると、その期間の枠から引かれます（支出・貯金額には入りません）。')}</p>
         <div class="field">
           <label for="f-rmonths">${t('期間')}</label>
           <div class="row">
@@ -131,7 +130,7 @@ export async function openReserveSheet(month = thisMonth()) {
             total: money(amount),
             amount: money(monthlyReserve({ months, amount })),
           })
-        : t('期間と金額を入れると、毎月増える枠が出ます');
+        : '';
   };
   form.addEventListener('input', paint);
   paint();
@@ -167,7 +166,6 @@ export async function openCategoryList() {
   async function render() {
     const categories = (await listExpenseCategories()).filter((c) => c.type === 'expense');
     body.innerHTML = `
-      <p class="sheet-lead">${t('名前と色を変えられます。')}</p>
       <ul class="list compact-list cat-list" data-cat-list>
         ${categories
           .map(
@@ -181,7 +179,7 @@ export async function openCategoryList() {
           )
           .join('')}
       </ul>
-      <button type="button" class="btn btn-block" data-cat-add>${t('＋ カテゴリを追加')}</button>`;
+      <button type="button" class="btn btn-block after-list" data-cat-add>${t('＋ カテゴリを追加')}</button>`;
 
     body.querySelector('[data-cat-add]').addEventListener('click', async () => {
       const name = window.prompt(t('カテゴリ名'));
@@ -203,15 +201,14 @@ export async function openCategoryList() {
   return sheet;
 }
 
-/** 固定費・固定収入の一覧シート（記録タブの下から開く） */
+/** 固定費・固定収入の一覧シート（今月タブの円グラフの「固定費」の鉛筆から開く） */
 export async function openFixedCostList(month = thisMonth()) {
-  const sheet = openSheet({ title: t('固定費・固定収入'), body: `<div data-body></div>` });
+  const sheet = openSheet({ title: t('固定'), body: `<div data-body></div>` });
   const body = sheet.el.querySelector('[data-body]');
 
   async function render() {
     const fixedCosts = await listFixedCosts();
     body.innerHTML = `
-      <p class="sheet-lead">${t('毎月決まって出入りするお金。登録するとすぐ今月の記録に入ります。収入はここだけで登録します。')}</p>
       ${
         fixedCosts.length
           ? `<ul class="list compact-list">${fixedCosts
@@ -234,9 +231,9 @@ export async function openFixedCostList(month = thisMonth()) {
                 </li>`
               )
               .join('')}</ul>`
-          : `<div class="placeholder">${t('まだ登録がありません。')}</div>`
+          : `<div class="placeholder">${t('まだ登録がありません')}</div>`
       }
-      <button type="button" class="btn btn-block" data-add-fixed>${t('＋ 固定費・固定収入を追加')}</button>`;
+      <button type="button" class="btn btn-block after-list" data-add-fixed>${t('＋ 追加')}</button>`;
 
     body.querySelector('[data-add-fixed]').addEventListener('click', () => openFixedCostSheet(null, month, render));
     body.querySelectorAll('[data-fixed]').forEach((b) =>
@@ -274,7 +271,7 @@ export async function openFixedCostSheet(id, month, onSaved) {
   let samples = { ...(v.samples ?? {}) };
 
   const sheet = openSheet({
-    title: t(fc ? '固定費を直す' : '固定費を追加'),
+    title: t(fc ? '固定を編集' : '固定を追加'),
     body: `
       <form novalidate>
         <div class="segmented tx-kind" role="tablist">
@@ -294,7 +291,7 @@ export async function openFixedCostSheet(id, month, onSaved) {
         </div>
         ${calcFieldHtml({ name: 'amount', label: t('金額（変わる物は平均額）'), value: v.amount === '' ? '' : String(v.amount) })}
         <div class="field">
-          <button type="button" class="btn btn-block" data-average>${t('年平均を出す（12か月の金額から）')}</button>
+          <button type="button" class="btn btn-block" data-average>${t('年平均を出す')}</button>
         </div>
         <div class="field">
           <label for="f-every">${t('支払いの間隔')}</label>
@@ -303,7 +300,6 @@ export async function openFixedCostSheet(id, month, onSaved) {
               (c) => `<option value="${c.months}" ${cycleOf(v) === c.months ? 'selected' : ''}>${t(c.label)}</option>`
             ).join('')}
           </select>
-          <p class="sheet-lead">${t('水道代のように隔月の物は、ここで間隔を選びます。')}</p>
         </div>
         <div class="field" data-spread ${cycleOf(v) === 1 ? 'hidden' : ''}>
           <label id="spread-label">${t('入れ方')}</label>
@@ -311,7 +307,7 @@ export async function openFixedCostSheet(id, month, onSaved) {
             <button type="button" role="radio" data-spread-btn="1" aria-checked="${String(spreadOf(v))}">${t('毎月ならす')}</button>
             <button type="button" role="radio" data-spread-btn="0" aria-checked="${String(!spreadOf(v))}">${t('請求の月にまとめて')}</button>
           </div>
-          <p class="sheet-lead" data-spread-note></p>
+          <p class="note" data-spread-note style="margin-top:6px"></p>
         </div>
         <div class="field">
           <label for="f-day">${t('引き落とし日')} <span class="optional">${t('任意')}</span></label>
@@ -321,7 +317,6 @@ export async function openFixedCostSheet(id, month, onSaved) {
               .map((d) => `<option value="${d}" ${String(v.dayOfMonth) === String(d) ? 'selected' : ''}>${t('{d}日', { d })}</option>`)
               .join('')}
           </select>
-          <p class="sheet-lead">${t('記録はこの日付で入ります。使えるお金の計算には、日付に関係なく月初から入ります。')}</p>
           <p class="field-error" data-error-for="dayOfMonth"></p>
         </div>
         <div class="field">
@@ -366,19 +361,13 @@ export async function openFixedCostSheet(id, month, onSaved) {
   const spreadNote = form.querySelector('[data-spread-note]');
   let spread = spreadOf(v);
 
-  /** 間隔と入れ方に合わせて、説明と出し入れを直す */
+  /** 間隔と入れ方に合わせて、毎月の額と出し入れを直す */
   function paintSpread() {
     const every = cycleOf({ everyMonths: form.elements.namedItem('everyMonths').value });
     spreadBox.hidden = every === 1;
     form.querySelectorAll('[data-spread-btn]').forEach((b) => b.setAttribute('aria-checked', String((b.dataset.spreadBtn === '1') === spread)));
     const amount = Number(pad.value) || 0;
-    spreadNote.textContent = spread
-      ? t('{total}を{n}か月に分けて、毎月{each}として入れます', {
-          total: money(amount),
-          n: every,
-          each: money(Math.round(amount / Math.max(1, every))),
-        })
-      : t('請求が来る月にだけ{total}を入れます。「いつから」の月が基準です', { total: money(amount) });
+    spreadNote.textContent = spread && amount ? t('毎月 {each}', { each: money(Math.round(amount / Math.max(1, every))) }) : '';
   }
   form.elements.namedItem('everyMonths').addEventListener('change', paintSpread);
   form.querySelectorAll('[data-spread-btn]').forEach((b) =>
@@ -478,7 +467,7 @@ async function openCategorySheet(id, onSaved) {
           <label>${t('色')}</label>
           ${colorPickerHtml(cat.colorIndex ?? 0, PALETTE_SIZE)}
         </div>
-        <p class="note">${used ? t('このカテゴリの記録が{n}件あります。', { n: used }) : t('まだ記録はありません。')}</p>
+        ${used ? `<p class="note">${t('記録 {n}件', { n: used })}</p>` : ''}
         <div class="form-actions">
           <button type="submit" class="btn btn-primary btn-block">${t('保存')}</button>
           <button type="button" class="btn-danger-text" data-del>${t('削除')}</button>
@@ -531,7 +520,6 @@ function openAverageSheet(samples, onPick) {
   const sheet = openSheet({
     title: t('年平均を出す'),
     body: `
-      <p class="sheet-lead">${t('電気代のように月で変わる物は、1年分を入れて平均を出し、その額を毎月の固定費にします。入れた金額は残るので、あとから直せます。')}</p>
       <div class="avg-grid">
         ${SAMPLE_MONTHS.map(
           (m) => `<div class="avg-cell">
@@ -552,7 +540,7 @@ function openAverageSheet(samples, onPick) {
   const values = () => Object.fromEntries(inputs.map((x) => [x.dataset.avg, x.value.trim()]).filter(([, v]) => v !== ''));
   const paint = () => {
     const { average, count } = averageAmount(values());
-    result.textContent = count ? t('{n}か月の平均：{amount}', { n: count, amount: money(average) }) : t('金額を入れると平均が出ます');
+    result.textContent = count ? t('{n}か月の平均：{amount}', { n: count, amount: money(average) }) : '';
   };
   sheet.el.addEventListener('input', paint);
   paint();

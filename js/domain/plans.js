@@ -15,6 +15,7 @@ export const PLAN_KINDS = [
  * @property {string} memo
  * @property {string} [url]   参考の URL（任意。http/https のみ）
  * @property {boolean} done      買った・やった
+ * @property {number} [sortOrder] 月の中の並び順（ドラッグで決めた順。v1.21 までの予定にはない）
  * @property {string} createdAt
  * @property {string} updatedAt
  */
@@ -97,6 +98,33 @@ export function monthlyTotals(plans, start, count, foodPerMonth = 0) {
 }
 
 /**
+ * 月の中の並び：自分で並べた順。
+ * v1.21 までの予定（sortOrder なし）は、それまでどおり金額の大きい順で先に置く
+ */
+export function byPlanOrder(a, b) {
+  return Number(a.done) - Number(b.done) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || b.price - a.price;
+}
+
+/**
+ * ドラッグで置いた後の、その月の並び（ID の配列）
+ * @param {Plan[]} plans 全部の予定（絞り込みで隠れている物も含む）
+ * @param {string} id 動かした予定
+ * @param {string|null} month 置いた月
+ * @param {{beforeId?:string|null, afterId?:string|null}} at 置いた場所の、すぐ下・すぐ上に見えている予定
+ */
+export function placePlan(plans, id, month, { beforeId = null, afterId = null } = {}) {
+  const ids = plans
+    .filter((p) => (p.month ?? null) === (month || null) && p.id !== id)
+    .sort(byPlanOrder)
+    .map((p) => p.id);
+  const before = beforeId ? ids.indexOf(beforeId) : -1;
+  const after = afterId ? ids.indexOf(afterId) : -1;
+  const at = before >= 0 ? before : after >= 0 ? after + 1 : ids.length;
+  ids.splice(at, 0, id);
+  return ids;
+}
+
+/**
  * 一覧用に月ごとにまとめる（月の古い順。未定は最後）
  * @returns {Array<{month:string|null, items:Plan[], total:number}>}
  */
@@ -111,7 +139,7 @@ export function groupByMonth(plans) {
     .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)))
     .map(([k, items]) => ({
       month: k || null,
-      items: items.sort((a, b) => Number(a.done) - Number(b.done) || b.price - a.price),
+      items: items.sort(byPlanOrder),
       total: items.reduce((s, p) => s + p.price, 0),
     }));
 }

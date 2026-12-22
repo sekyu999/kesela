@@ -6,6 +6,8 @@ import { toast } from '../ui/toast.js';
 import { listCategories } from '../data/categoryRepo.js';
 import { listProducts, changeStock, clearAllSuppression, saveProductOrder } from '../data/productRepo.js';
 import { makeSortable, dragHandle } from '../ui/sortable.js';
+import { bindCatNav } from '../ui/catNav.js';
+import { groupByCategory } from '../domain/shelf.js';
 import { refreshFromStock } from '../data/shoppingRepo.js';
 import { shortage } from '../domain/product.js';
 import { formatStock } from '../domain/consumption.js';
@@ -18,6 +20,7 @@ export const title = '在庫';
 export function mount(el) {
   el.innerHTML = `
     <div class="stack">
+      <nav class="cat-nav" data-cat-nav hidden></nav>
       <div id="stock-groups" class="stack"></div>
       <div id="review-done" hidden>
         <button type="button" class="btn btn-primary btn-block" data-action="review-done">${t('買い物リストを更新')}</button>
@@ -27,6 +30,7 @@ export function mount(el) {
   `;
   const groupsEl = el.querySelector('#stock-groups');
   const reviewEl = el.querySelector('#review-done');
+  const nav = bindCatNav(el);
 
   el.addEventListener('click', async (e) => {
     const target = e.target.closest('[data-action]');
@@ -51,36 +55,26 @@ export function mount(el) {
     }
   });
 
-  return watch(
+  const stop = watch(
     () => Promise.all([listCategories(), listProducts()]),
     ([cats, allProducts]) => {
       // 「在庫を管理しない商品」（価格だけ記録する物）は在庫画面に出さない
       const products = allProducts.filter((p) => p.trackStock !== false);
-      const view = products;
-
       reviewEl.hidden = products.length === 0;
       if (products.length === 0) {
-        groupsEl.innerHTML = `
-          <div class="placeholder">
-            <p>${t('まだ商品がありません。')}</p>
-            <p>${t('右下の「＋ 商品」から、いつも買う物を登録してください。')}</p>
-          </div>`;
+        nav.update([]);
+        groupsEl.innerHTML = `<div class="placeholder">${t('まだ商品がありません')}</div>`;
         return;
       }
 
-
-      const known = new Set(cats.map((c) => c.id));
-      const groups = cats
-        .map((c) => ({ name: c.name, items: view.filter((p) => p.categoryId === c.id) }))
-        .filter((g) => g.items.length);
-      const orphans = view.filter((p) => !known.has(p.categoryId));
-      if (orphans.length) groups.push({ name: '未分類', items: orphans });
+      const groups = groupByCategory(products, cats);
+      nav.update(groups.map((g) => ({ id: g.categoryId ?? '', name: g.name })));
 
       groupsEl.innerHTML = groups
         .map(
           (g) => `
-          <section>
-            <h2 class="section-title list-head">${esc(t(g.name))}</h2>
+          <section data-cat="${g.categoryId ?? ''}">
+            <h2 class="section-title">${esc(t(g.name))}</h2>
             <ul class="list sortable">${g.items.map((p) => rowHtml(p)).join('')}</ul>
           </section>`
         )
@@ -89,6 +83,10 @@ export function mount(el) {
       groupsEl.querySelectorAll('ul.sortable').forEach((ul) => makeSortable(ul, { onSort: saveProductOrder }));
     }
   );
+  return () => {
+    stop();
+    nav.destroy();
+  };
 }
 
 /** 見直し完了：購入済みの印をすべて外し、リストを更新して買い物リストへ移動 */
@@ -102,9 +100,8 @@ async function reviewDone() {
 /** 商品1行分の HTML */
 function rowHtml(p) {
   const short = shortage(p);
-  const unit = esc(p.inventoryUnit);
-  const meta = [`<span>${t('目標 {n}{unit}', { n: p.targetStock, unit })}</span>`];
-  if (short) meta.push(`<span class="badge badge-short">${t('あと{n}{unit}', { n: short, unit })}</span>`);
+  const meta = [`<span>${t('目標 {n}', { n: p.targetStock })}</span>`];
+  if (short) meta.push(`<span class="badge badge-short">${t('あと{n}', { n: short })}</span>`);
   return `
     <li class="stock-row" data-id="${p.id}">
       ${dragHandle(esc(p.name))}
@@ -115,7 +112,7 @@ function rowHtml(p) {
       <div class="qty">
         <button type="button" class="stepper-btn" data-action="dec" data-id="${p.id}"
                 aria-label="${t('{name}を1減らす', { name: esc(p.name) })}" ${p.currentStock <= 0 ? 'disabled' : ''}>−</button>
-        <div class="qty-value" aria-label="${t('現在庫 {n}{unit}', { n: formatStock(p.currentStock), unit })}">${formatStock(p.currentStock)}<small>${unit}</small></div>
+        <div class="qty-value" aria-label="${t('現在庫 {n}', { n: formatStock(p.currentStock) })}">${formatStock(p.currentStock)}</div>
         <button type="button" class="stepper-btn" data-action="inc" data-id="${p.id}"
                 aria-label="${t('{name}を1増やす', { name: esc(p.name) })}">${t('＋')}</button>
       </div>

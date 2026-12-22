@@ -28,8 +28,8 @@ export async function openGroupSheet(id) {
         <div class="field">
           <span class="label">${t('量の決め方')}</span>
           <div class="choice-row">
-            <label class="choice"><input type="radio" name="unit" value="g" ${g.unit === 'g' ? 'checked' : ''}><span>${t('重さ')}<small>${t('例：合わせて200g')}</small></span></label>
-            <label class="choice"><input type="radio" name="unit" value="serving" ${g.unit === 'serving' ? 'checked' : ''}><span>${t('回数')}<small>${t('例：どれか1つを1回')}</small></span></label>
+            <label class="choice"><input type="radio" name="unit" value="g" ${g.unit === 'g' ? 'checked' : ''}><span>${t('重さ')}</span></label>
+            <label class="choice"><input type="radio" name="unit" value="serving" ${g.unit === 'serving' ? 'checked' : ''}><span>${t('回数')}</span></label>
           </div>
         </div>
         <div class="meal-grid">
@@ -44,7 +44,7 @@ export async function openGroupSheet(id) {
           ).join('')}
         </div>
         <div class="field">
-          <span class="label">${t('入れる食品')} <span class="optional">${t('均等に食べたとして計算')}</span></span>
+          <span class="label">${t('入れる食品')}</span>
           <ul class="list member-list">
             ${products
               .map((p) => {

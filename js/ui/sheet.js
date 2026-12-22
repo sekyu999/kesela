@@ -3,9 +3,10 @@
 //   const sheet = openSheet({ title: '商品を登録', body: '<form>…</form>' });
 //   sheet.el … シートの中身の要素（ここからフォームなどを探す）
 //   sheet.close() … 閉じる
-// 背景のタップ、「閉じる」ボタンでも閉じる。
+// 背景のタップ、「閉じる」ボタンでも閉じる。閉じた時は、開く前に見ていた場所に戻る。
 import { esc } from '../lib/util.js';
 import { t } from '../lib/i18n.js';
+import { rememberPosition } from './scrollKeep.js';
 
 /**
  * @param {{ title: string, body: string, onClose?: () => void }} opts
@@ -25,6 +26,7 @@ export function openSheet({ title, body, onClose }) {
     </div>
   `;
   document.body.append(dialog);
+  const backToPosition = rememberPosition();
 
   // 背景のスクロールを止める
   document.documentElement.classList.add('sheet-open');
@@ -32,6 +34,7 @@ export function openSheet({ title, body, onClose }) {
   const close = () => {
     if (!dialog.open) return;
     dialog.close();
+    backToPosition();
   };
 
   dialog.addEventListener('close', () => {
@@ -39,6 +42,7 @@ export function openSheet({ title, body, onClose }) {
     if (!document.querySelector('dialog.sheet[open]')) {
       document.documentElement.classList.remove('sheet-open');
     }
+    backToPosition();
     onClose?.();
   });
 

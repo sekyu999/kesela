@@ -2,12 +2,9 @@
 import { normalizeContent } from './units.js';
 import { MEALS } from './consumption.js';
 
-/** 管理単位の候補（自由入力も可） */
-export const INVENTORY_UNITS = ['パック', '本', '袋', '個', '箱', '缶', '枚', '玉', '束', 'kg'];
-
 /**
  * フォームの入力値を検証し、保存できる形に整える。
- * @param {{name?:string, categoryId?:string, inventoryUnit?:string,
+ * @param {{name?:string, categoryId?:string,
  *          currentStock?:any, targetStock?:any,
  *          packageContent?:any, packageContentUnit?:string}} raw
  * @returns {{ ok: true, value: object } | { ok: false, errors: Record<string,string> }}
@@ -21,10 +18,6 @@ export function validateProductInput(raw) {
 
   const categoryId = String(raw.categoryId ?? '');
   if (!categoryId) errors.categoryId = 'カテゴリを選んでください';
-
-  const inventoryUnit = String(raw.inventoryUnit ?? '').trim();
-  if (!inventoryUnit) errors.inventoryUnit = '単位を入力してください';
-  else if (inventoryUnit.length > 10) errors.inventoryUnit = '10文字以内にしてください';
 
   // 在庫は自動で減ると小数になるため、小数第2位まで受け付ける
   const currentStock = toAmount(raw.currentStock, 999);
@@ -86,7 +79,6 @@ export function validateProductInput(raw) {
       name,
       categoryId,
       trackStock,
-      inventoryUnit,
       currentStock,
       targetStock,
       packageContent,
@@ -116,7 +108,7 @@ function toCount(v) {
 
 /**
  * 不足数（目標 − 現在。マイナスなら0）。
- * 在庫は自動で減ると小数になる（1.4パックなど）ため、買う数として切り上げて整数にする。
+ * 在庫は小数になることがある（1.4 など）ため、買う数として切り上げて整数にする。
  */
 export function shortage(product) {
   const diff = Math.round((product.targetStock - product.currentStock) * 100) / 100;
