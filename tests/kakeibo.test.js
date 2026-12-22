@@ -16,6 +16,7 @@ import {
   validateReserveInput,
   expenseCategoryName,
   expenseCategoryColors,
+  expenseGroupColors,
   groupExpenseCategories,
 } from '../js/domain/kakeibo.js';
 
@@ -218,9 +219,9 @@ test('カテゴリの色：グループの色で、並び順が下ほど濃い',
   const groups = [{ id: 'g', name: '体験', colorIndex: 4, sortOrder: 1 }, { id: 'h', name: '1つだけ', colorIndex: 2, sortOrder: 2 }];
   const cats = [...'abc'].map((id, i) => ({ id, name: id, defaultOrder: i + 1, groupId: 'g' })).concat({ id: 'd', name: 'd', defaultOrder: 1, groupId: 'h' });
   const c = expenseCategoryColors(cats, groups);
-  assert.ok([...'abc'].every((id) => c.get(id).colorIndex === 4));
+  assert.ok([...'abc'].every((id) => c.get(id).colorIndex === 0));
   assert.ok(c.get('a').shade < c.get('b').shade && c.get('b').shade < c.get('c').shade);
-  assert.deepEqual(c.get('d'), { colorIndex: 2, shade: 0 });
+  assert.deepEqual(c.get('d'), { colorIndex: 1, shade: 0 });
 });
 
 test('固定費から入った記録・収入は、カテゴリがなくても直せる', () => {
@@ -228,4 +229,14 @@ test('固定費から入った記録・収入は、カテゴリがなくても�
   assert.equal(validateTransactionInput({ ...base, type: 'expense' }).ok, false);
   assert.equal(validateTransactionInput({ ...base, type: 'expense', fixedCostId: 'f' }).ok, true);
   assert.equal(validateTransactionInput({ ...base, type: 'income' }).ok, true);
+});
+
+test('グループの色：上から順番。並べ替えると変わる', () => {
+  const g = (id, sortOrder) => ({ id, name: id, sortOrder, colorIndex: 7 });
+  assert.deepEqual([...expenseGroupColors([g('b', 2), g('a', 1)])], [['a', 0], ['b', 1]]);
+  assert.deepEqual([...expenseGroupColors([g('b', 1), g('a', 2)])], [['b', 0], ['a', 1]]);
+  // 色が足りなくなったら最初に戻る。グループなし用の色（9）は使わない
+  const many = expenseGroupColors(Array.from({ length: 10 }, (_, i) => g(`g${i}`, i + 1)));
+  assert.equal(many.get('g8'), 8);
+  assert.equal(many.get('g9'), 0);
 });

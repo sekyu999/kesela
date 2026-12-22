@@ -11,7 +11,8 @@ import { listByMonth, listBetween, listReserveRows } from '../data/transactionRe
 import { listExpenseCategories, listExpenseGroups } from '../data/expenseCategoryRepo.js';
 import { listFixedCosts, generateFixedRows } from '../data/fixedCostRepo.js';
 import { getMeta, META } from '../data/metaRepo.js';
-import { summarize, byCategory, donutSlices, monthOf, resolveSavingsGoal, reserveState, lastMonths, monthlyTotals, expenseCategoryName, expenseCategoryColors } from '../domain/kakeibo.js';
+import { summarize, byCategory, monthOf, resolveSavingsGoal, reserveState, lastMonths, monthlyTotals, expenseCategoryName, expenseCategoryColors } from '../domain/kakeibo.js';
+import { fixedGroup, donutSegments, segmentPath, segmentLabel, DONUT, FIXED_KEY } from '../domain/donut.js';
 import { thisMonth, addMonths } from '../domain/plans.js';
 import { weekDays, weekStart } from '../ui/weekStart.js';
 import * as budget from './budget.js';
@@ -153,7 +154,7 @@ function mountMonth(el) {
     // 円グラフ・凡例をタップしたら、その分類の記録一覧を出す
     const slice = e.target.closest('[data-slice]');
     if (slice && state) {
-      const row = state.allCats?.flatMap((c) => [c, ...c.children]).find((c) => c.key === slice.dataset.slice);
+      const row = [...(state.allCats ?? []), state.fixed].filter(Boolean).flatMap((c) => [c, ...c.children]).find((c) => c.key === slice.dataset.slice);
       if (row) openSliceSheet(row, state);
       return;
     }
@@ -182,6 +183,7 @@ function mountMonth(el) {
     const normalRows = rows.filter((r) => !r.reserve);
     const allCats = byCategory(normalRows, categories, fixedCosts, 'expense', groups);
     state.allCats = allCats;
+    state.fixed = fixedGroup(allCats, t('固定費'));
 
     bodyEl.innerHTML = `
       <div class="stack">
@@ -197,7 +199,7 @@ function mountMonth(el) {
           </ul>
           ${freeHtml(s)}
         </section>
-        ${donutHtml(allCats, s)}
+        ${donutHtml(allCats, state.fixed, s)}
         ${reserveHtml(rs, sourceFinder(state))}
         ${yearHtml(state.yearRows)}
       </div>`;
@@ -304,51 +306,44 @@ function sourceFinder({ categories, groups, fixedCosts }) {
   };
 }
 
-const rowColor = (row) => swatchColor(row.colorIndex, row.shade);
+const rowColor = (row) => (row.key === FIXED_KEY ? 'var(--kb-fixed)' : swatchColor(row.colorIndex, row.shade));
 
-/** 凡例の丸。固定費は同じ色のまま斜線を重ねて見分ける */
-function dotStyle(row) {
-  const c = rowColor(row);
-  return row.fixedCostId
-    ? `background:${c};background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.62) 0 1.6px,transparent 1.6px 4px)`
-    : `background:${c}`;
-}
-
-/** 円グラフ。グループは、中のカテゴリに分けて続けて並べる（名前は下の凡例で見る） */
-function donutSvg(rows, label) {
-  const slices = donutSlices(rows.flatMap((r) => (r.children.length ? r.children : [r])));
-  // 半径 15.9155 の円は一周がちょうど 100。長さをそのまま割合（％）として使える
-  const R = 15.9155;
-  // 隣どうしの境目が分かるよう、少しだけすき間を空ける
-  const gap = slices.length > 1 ? 0.5 : 0;
-  // 固定費は同じ色のまま、上から斜線のパターンを重ねて見分けられるようにする
-  const ring = slices
+/** 円グラフ。内側の輪がグループ（固定費も1つ）、外側がその中の項目。文字は、中に収まる所だけに出す */
+function donutSvg(segments, label) {
+  const { size, hole, outer } = DONUT;
+  const half = size / 2;
+  const paths = segments
+    .map((s) => `<path d="${segmentPath(s)}" style="fill:${rowColor(s)}" data-slice="${esc(s.key)}"></path>`)
+    .join('');
+  const labels = segments
     .map((s) => {
-      const len = Math.max(s.length - gap, 0.2);
-      const dash = `stroke-dasharray="${len} ${100 - len}" stroke-dashoffset="${-s.offset}"`;
-      const arc = (stroke) =>
-        `<circle cx="21" cy="21" r="${R}" fill="none" style="stroke:${stroke}" stroke-width="10" ${dash} data-slice="${esc(s.key)}"></circle>`;
-      return arc(rowColor(s)) + (s.fixedCostId ? arc('url(#kb-fx-stripe)') : '');
+      const l = segmentLabel(s);
+      if (!l) return '';
+      const line = l.size * 1.2;
+      const top = l.y - ((l.lines.length - 1) * line) / 2;
+      // 白を混ぜた薄い色の上は、濃い文字にする
+      return `<text class="${s.isGroup ? 'is-group' : ''} ${s.shade < -12 ? 'on-light' : ''}" font-size="${l.size}">${l.lines
+        .map((text, i) => `<tspan x="${l.x}" y="${(top + i * line).toFixed(2)}">${esc(text)}</tspan>`)
+        .join('')}</text>`;
     })
     .join('');
-  return `<svg class="kb-donut" viewBox="0 0 42 42" role="img" aria-label="${esc(label)}">
-      <g transform="rotate(-90 21 21)">
-        ${slices.length ? ring : `<circle cx="21" cy="21" r="${R}" fill="none" stroke="var(--border)" stroke-width="10"></circle>`}
-      </g>
-    </svg>`;
+  const empty = `<circle r="${(hole + outer) / 2}" fill="none" stroke="var(--border)" stroke-width="${outer - hole}"></circle>`;
+  return `<svg class="kb-donut" viewBox="${-half} ${-half} ${size} ${size}" role="img" aria-label="${esc(label)}">${
+    segments.length ? paths + labels : empty
+  }</svg>`;
 }
 
 /** 何に使ったか。固定費は、見出しの鉛筆から登録・編集する */
-function donutHtml(allCats, s) {
-  // 凡例の左＝固定費以外の支出、右＝固定費。同じ色でも斜線の有無で見分けられる
+function donutHtml(allCats, fixed, s) {
+  // 凡例の左＝固定費以外の支出、右＝固定費
   const variable = allCats.filter((c) => !c.fixedCostId);
-  const fixedRows = allCats.filter((c) => c.fixedCostId);
+  const fixedRows = fixed?.children ?? [];
   const fixedTotal = s.expense - s.variable;
 
   // グループは、その下に中のカテゴリを字下げして並べる
   const item = (c) => `<li>
     <button type="button" class="kb-legend-row" data-slice="${esc(c.key)}">
-      <span class="kb-dot ${c.children.length ? 'is-group' : ''}" style="${dotStyle(c)}"></span>
+      <span class="kb-dot ${c.children.length ? 'is-group' : ''}" style="background:${rowColor(c)}"></span>
       <span class="grow">
         <span class="kb-legend-name">${esc(c.name)}</span>
         <span class="kb-legend-sub">${Math.round(c.ratio * 100)}% ${money(c.amount)}</span>
@@ -363,12 +358,7 @@ function donutHtml(allCats, s) {
   </div>`;
 
   return `<section class="card">
-    <svg class="kb-defs" aria-hidden="true" focusable="false"><defs>
-      <pattern id="kb-fx-stripe" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <line x1="0" y1="0" x2="0" y2="2" stroke="#fff" stroke-opacity="0.62" stroke-width="0.9"></line>
-      </pattern>
-    </defs></svg>
-    ${donutSvg(allCats, t('支出'))}
+    ${donutSvg(donutSegments(allCats, fixed), t('支出'))}
     <div class="kb-legend-cols">
       ${col(t('支出'), variable, s.variable)}
       ${col(
@@ -382,14 +372,17 @@ function donutHtml(allCats, s) {
 }
 
 /** その分類（グループ・カテゴリ・固定費）の、この月の記録一覧 */
-function openSliceSheet(row, { rows, categories, groups }) {
+function openSliceSheet(row, { rows, categories, groups, fixedCosts }) {
   const catById = new Map(categories.map((c) => [c.id, c]));
-  const inside = new Set((row.children.length ? row.children : [row]).map((c) => c.categoryId ?? ''));
+  const fxById = new Map(fixedCosts.map((f) => [f.id, f]));
+  // 円グラフのまとめ方（byCategory）と同じ見分け方。固定費そのものが消えた記録は「未分類」に入る
+  const keyOf = (r) => (fxById.has(r.fixedCostId) ? `fx:${r.fixedCostId}` : `c:${r.categoryId ?? ''}`);
+  const inside = new Set((row.children.length ? row.children : [row]).map((c) => c.key));
   const list = rows.filter(
     (r) =>
       r.type === 'expense' &&
       !r.reserve && // 円グラフと同じく、予備費から出した分は入れない
-      (row.fixedCostId ? r.fixedCostId === row.fixedCostId : !r.fixedCostId && inside.has(r.categoryId ?? ''))
+      inside.has(keyOf(r))
   );
   const total = list.reduce((n, r) => n + (Number(r.amount) || 0), 0);
   const days = new Map();
@@ -418,7 +411,7 @@ function openSliceSheet(row, { rows, categories, groups }) {
                         <span class="grow kb-name">${r.memo ? esc(r.memo) : ''}${
                           // グループの時は、メモがあっても中のどのカテゴリかを出す
                           !r.memo || row.children.length
-                            ? `<span class="kb-memo">${esc(row.children.length ? (catById.get(r.categoryId)?.name ?? row.name) : row.name)}</span>`
+                            ? `<span class="kb-memo">${esc(row.children.length ? ((fxById.get(r.fixedCostId) ?? catById.get(r.categoryId))?.name ?? row.name) : row.name)}</span>`
                             : ''
                         }</span>
                         <span class="kb-amount">${money(r.amount)}</span>

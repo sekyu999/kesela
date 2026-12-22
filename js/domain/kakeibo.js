@@ -15,10 +15,10 @@ export const PALETTE_SIZE = 10;
 
 /** 初期の家計のカテゴリ（グループの名前・色と、中のカテゴリ。どちらも並び順どおり。v1.24） */
 export const DEFAULT_EXPENSE_GROUPS = [
-  { name: '食費', colorIndex: 1, categories: ['健康', '嗜好', '外食'] }, // i18n-ignore
-  { name: '体験', colorIndex: 0, categories: ['恋愛', '友達', '知識', '趣味'] }, // i18n-ignore
-  { name: '環境', colorIndex: 2, categories: ['日用品', '仕事', 'インテリア'] }, // i18n-ignore
-  { name: '美容', colorIndex: 3, categories: ['服', 'サロン', 'コスメ'] }, // i18n-ignore
+  { name: '食費', categories: ['健康', '嗜好', '外食'] }, // i18n-ignore
+  { name: '体験', categories: ['恋愛', '友達', '知識', '趣味'] }, // i18n-ignore
+  { name: '環境', categories: ['日用品', '仕事', 'インテリア'] }, // i18n-ignore
+  { name: '美容', categories: ['服', 'サロン', 'コスメ'] }, // i18n-ignore
 ];
 
 /** グループに入っていないカテゴリの色（パレットの最後の灰色がかった紺） */
@@ -28,15 +28,25 @@ const LIGHTEST = -50;
 const DARKEST = 28;
 
 /**
+ * グループの色。上から順番に、パレットの色を割り当てる（最後の色はグループなし用なので使わない）
+ * @returns {Map<string, number>} グループID → colorIndex
+ */
+export function expenseGroupColors(expenseGroups = []) {
+  const sorted = [...expenseGroups].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  return new Map(sorted.map((g, i) => [g.id, i % NO_GROUP_COLOR]));
+}
+
+/**
  * カテゴリの色。グループの色をもとに、並び順が下になるほど濃くする
  * @returns {Map<string, {colorIndex:number, shade:number}>} カテゴリID → 色（js/ui/swatch.js の swatchColor に渡す）
  */
 export function expenseCategoryColors(categories, expenseGroups = []) {
   const colors = new Map();
+  const groupColors = expenseGroupColors(expenseGroups);
   for (const { group, items } of groupExpenseCategories(categories, expenseGroups)) {
     items.forEach((c, i) => {
       const shade = items.length > 1 ? Math.round(LIGHTEST + ((DARKEST - LIGHTEST) * i) / (items.length - 1)) : 0;
-      colors.set(c.id, { colorIndex: group ? (group.colorIndex ?? 0) : NO_GROUP_COLOR, shade });
+      colors.set(c.id, { colorIndex: group ? groupColors.get(group.id) : NO_GROUP_COLOR, shade });
     });
   }
   return colors;
@@ -130,6 +140,7 @@ export function byCategory(transactions, categories, fixedCosts = [], type = 'ex
   const catById = new Map(categories.map((c) => [c.id, c]));
   const fxById = new Map(fixedCosts.map((f) => [f.id, f]));
   const colors = expenseCategoryColors(categories, expenseGroups);
+  const groupColors = expenseGroupColors(expenseGroups);
   const groups = new Map();
 
   for (const t of rows) {
@@ -165,7 +176,7 @@ export function byCategory(transactions, categories, fixedCosts = [], type = 'ex
       fixedCostId: null,
       groupId: g.id,
       name: g.name,
-      colorIndex: g.colorIndex ?? 0,
+      colorIndex: groupColors.get(g.id),
       shade: 0,
       order: g.sortOrder ?? 9999,
       amount: 0,
@@ -201,7 +212,7 @@ export function expenseCategoryName(category, expenseGroups = []) {
 }
 
 /**
- * ドーナツグラフの区切り。SVG の円に stroke-dasharray / stroke-dashoffset で描くための値。
+ * ドーナツグラフの区切り（js/domain/donut.js で使う）。
  * 一周を circumference（既定 100）として、各区切りの長さと開始位置を返す。
  */
 export function donutSlices(rows, circumference = 100) {

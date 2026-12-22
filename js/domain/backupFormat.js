@@ -16,7 +16,7 @@ import { newId } from '../lib/util.js';
 export const APP_ID = 'kesela';
 /** 以前のアプリ名（この名前のバックアップも読み込める） */
 export const OLD_APP_IDS = ['yuteli'];
-export const CURRENT_SCHEMA_VERSION = 10;
+export const CURRENT_SCHEMA_VERSION = 11;
 
 /**
  * 読み込み失敗の結果。error は日本語の文（テスト・ログ用）、
@@ -205,6 +205,11 @@ const MIGRATIONS = {
   // 版9 → 版10：使わなくなった項目・お店ごとのカテゴリ順を取り除く（js/domain/tidy.js）
   10: (b) => {
     delete b.data.storeShelfOrders;
+    b.data = tidyData(b.data);
+    return b;
+  },
+  // 版10 → 版11：家計のグループの色を持たない（並び順から決める）
+  11: (b) => {
     b.data = tidyData(b.data);
     return b;
   },

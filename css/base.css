@@ -38,6 +38,7 @@
   --swatch-8: #6e7f2e;
   --swatch-9: #8a5a3b;
   --swatch-10: #44557a;
+  --kb-fixed: #6b7280; /* 円グラフの「固定費」のまとまり */
 
   --fs: 0.82;               /* 文字の大きさの倍率（設定で変更。js/ui/fontSize.js の DEFAULT_SCALE と合わせる） */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -76,6 +77,7 @@
     --swatch-8: #7f9138;
     --swatch-9: #a87f58;
     --swatch-10: #6b7da8;
+    --kb-fixed: #7b8494;
   }
 }
 

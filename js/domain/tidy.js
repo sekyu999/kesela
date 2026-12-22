@@ -16,6 +16,8 @@ const DROP = {
   plans: ['done'],
   // 収入のカテゴリをなくしたので種類は要らない。色はグループの色と並び順から決める（v1.24）
   expenseCategories: ['type', 'colorIndex'],
+  // 色は並び順から決める（v1.25）
+  expenseGroups: ['colorIndex'],
   // 記録に店舗を付ける機能は作っていない
   transactions: ['storeId'],
   // 固定費はカテゴリを持たない（v1.15）

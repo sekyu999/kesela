@@ -1010,17 +1010,17 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 }
 
 /* 円グラフ（ドーナツ）。名前は輪の上に出す */
-.kb-donut { display: block; width: 190px; height: 190px; margin: 4px auto 0; }
-.kb-slice { transition: none; }
+.kb-donut { display: block; width: 100%; max-width: 290px; height: auto; margin: 0 auto; }
+.kb-donut path { stroke: var(--surface); stroke-width: 1.2; stroke-linejoin: round; cursor: pointer; }
+.kb-donut text { fill: #fff; font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.kb-donut text.is-group { font-weight: 700; }
+.kb-donut text.on-light { fill: #1c2433; }
 .kb-legend { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .kb-legend li { display: flex; align-items: center; gap: 7px; min-height: 22px; font-size: var(--fz-sub); }
 .kb-legend li .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kb-legend-pct { color: var(--text-sub); }
 .kb-legend strong { font-size: var(--fz-sub); }
 .kb-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
-@media (max-width: 360px) {
-  .kb-donut { width: 150px; height: 150px; }
-}
 
 /* 明細の1行 */
 .kb-row .row-button { min-height: 44px; gap: 8px; }
@@ -1174,7 +1174,6 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .kb-per { margin-left: 1px; font-size: var(--fz-sub); font-weight: 400; color: var(--text-sub); }
 
 /* 円グラフの模様（固定費の斜線）の定義置き場。描画はしない */
-.kb-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .kb-legend { margin-top: 10px; }
 
 /* 円グラフの下の凡例：左＝支出、右＝固定費の2列 */
@@ -1197,7 +1196,6 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .kb-legend-row .kb-dot { margin-top: 3px; }
 .kb-legend-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fz-sub); }
 .kb-legend-sub { font-size: var(--fz-sub); color: var(--text-sub); }
-.kb-donut circle[data-slice] { cursor: pointer; }
 
 /* この1年の支出 */
 .kb-year { display: flex; align-items: flex-end; gap: 3px; height: 108px; margin: 10px 0 6px; padding: 0; list-style: none; }

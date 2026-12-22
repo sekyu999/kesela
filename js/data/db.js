@@ -166,6 +166,9 @@ db.version(9).stores({ expenseGroups: 'id' });
 // 使わなくなった storeShelfOrders は、クラウドに残った分を受け取っても困らないよう、空にして表だけ残す
 db.version(10).stores({});
 
+// 版11：形は変えない。家計のグループの色（colorIndex）をなくした（消すのは同じく tidyRepo.js）
+db.version(11).stores({});
+
 /** 並び順のない商品に、カテゴリごと名前順の sortOrder を付ける */
 export function withSortOrder(products) {
   const sorted = [...products].sort((a, b) => a.name.localeCompare(b.name, 'ja'));
@@ -182,7 +185,7 @@ function defaultExpenseRows() {
   const groups = [];
   const categories = [];
   DEFAULT_EXPENSE_GROUPS.forEach((g, i) => {
-    const group = { id: newId(), name: g.name, colorIndex: g.colorIndex, sortOrder: i + 1 };
+    const group = { id: newId(), name: g.name, sortOrder: i + 1 };
     groups.push(group);
     g.categories.forEach((name) => categories.push({ id: newId(), name, groupId: group.id, defaultOrder: categories.length + 1 }));
   });
