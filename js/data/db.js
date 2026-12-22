@@ -3,7 +3,8 @@ import Dexie from '../../vendor/dexie.mjs';
 import { newId, todayLocal } from '../lib/util.js';
 import { CURRENT_SCHEMA_VERSION } from '../domain/backupFormat.js';
 import { DEFAULT_CATEGORIES, splitCategories, mergeCategories, reorganizeCategories } from '../domain/categories.js';
-import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, PALETTE_SIZE } from '../domain/kakeibo.js';
+import { DEFAULT_EXPENSE_GROUPS, PALETTE_SIZE } from '../domain/kakeibo.js';
+import { categoryLook } from '../domain/categoryLook.js';
 import { syncEnabled, CLOUD_DB_URL } from './syncConfig.js';
 
 /** データ構造の版（バックアップにも記録する） */
@@ -134,10 +135,7 @@ db.version(6)
       .modify((p) => {
         p.trackStock ??= true;
       });
-    // 家計簿の初期カテゴリ。同期する時はここでは入れない（2台目で二重になるため。js/data/sync.js で入れる）
-    if (!SYNC && !(await tx.table('expenseCategories').count())) {
-      await tx.table('expenseCategories').bulkAdd(defaultExpenseCategoryRows());
-    }
+    // 家計簿の初期カテゴリは、開いた後に入れる（js/data/tidyRepo.js）
   });
 
 // 版7：固定費はカテゴリをやめて、名前と色で表す。お店に並び順を付ける（v1.15 の見直し）
@@ -164,29 +162,42 @@ db.version(8).stores({ budgets: null });
 // 版9：家計のカテゴリをまとめるグループを追加（カテゴリの groupId で結びつける。今あるカテゴリはグループなしのまま）
 db.version(9).stores({ expenseGroups: 'id' });
 
+// 版10：形は変えない。使わなくなった項目は、開いた後に普通の書き込みで消す（js/data/tidyRepo.js。同期にも伝わるように）。
+// 使わなくなった storeShelfOrders は、クラウドに残った分を受け取っても困らないよう、空にして表だけ残す
+db.version(10).stores({});
+
 /** 並び順のない商品に、カテゴリごと名前順の sortOrder を付ける */
 export function withSortOrder(products) {
   const sorted = [...products].sort((a, b) => a.name.localeCompare(b.name, 'ja'));
   return sorted.map((p, i) => ({ ...p, sortOrder: p.sortOrder ?? i + 1 }));
 }
 
-export { DEFAULT_CATEGORIES, DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES };
-
 /** 初期カテゴリのデータを作る（初回起動・初期化で使う） */
 export function defaultCategoryRows() {
-  return DEFAULT_CATEGORIES.map((name, i) => ({ id: newId(), name, defaultOrder: i + 1 }));
+  return DEFAULT_CATEGORIES.map((name, i) => ({ id: newId(), name, ...categoryLook({ name }), defaultOrder: i + 1 }));
 }
 
-/** 家計簿の初期カテゴリのデータを作る（支出のあとに収入） */
-export function defaultExpenseCategoryRows() {
-  const rows = [];
-  DEFAULT_EXPENSE_CATEGORIES.forEach((name, i) =>
-    rows.push({ id: newId(), name, type: 'expense', colorIndex: i % PALETTE_SIZE, defaultOrder: rows.length + 1 })
-  );
-  DEFAULT_INCOME_CATEGORIES.forEach((name, i) =>
-    rows.push({ id: newId(), name, type: 'income', colorIndex: i % PALETTE_SIZE, defaultOrder: rows.length + 1 })
-  );
-  return rows;
+/** 家計の初期カテゴリのデータを作る（グループと、その中のカテゴリ） */
+function defaultExpenseRows() {
+  const groups = [];
+  const categories = [];
+  DEFAULT_EXPENSE_GROUPS.forEach((g, i) => {
+    const group = { id: newId(), name: g.name, colorIndex: g.colorIndex, sortOrder: i + 1 };
+    groups.push(group);
+    g.categories.forEach((name) => categories.push({ id: newId(), name, groupId: group.id, defaultOrder: categories.length + 1 }));
+  });
+  return { groups, categories };
+}
+
+/** 家計のカテゴリが1つもなければ、初期カテゴリを入れる（グループが先にあれば、カテゴリの行き先が二重になるので消してから） */
+export async function addDefaultExpenseCategories() {
+  await db.transaction('rw', db.expenseGroups, db.expenseCategories, async () => {
+    if (await db.expenseCategories.count()) return;
+    const { groups, categories } = defaultExpenseRows();
+    await db.expenseGroups.clear();
+    await db.expenseGroups.bulkAdd(groups);
+    await db.expenseCategories.bulkAdd(categories);
+  });
 }
 
 // データベースが初めて作られた時だけ実行される。
@@ -194,7 +205,9 @@ export function defaultExpenseCategoryRows() {
 db.on('populate', (tx) => {
   if (SYNC) return;
   tx.table('categories').bulkAdd(defaultCategoryRows());
-  tx.table('expenseCategories').bulkAdd(defaultExpenseCategoryRows());
+  const expense = defaultExpenseRows();
+  tx.table('expenseGroups').bulkAdd(expense.groups);
+  tx.table('expenseCategories').bulkAdd(expense.categories);
   tx.table('meta').put({ key: 'schemaVersion', value: SCHEMA_VERSION });
 });
 
@@ -203,7 +216,6 @@ export const DATA_TABLES = [
   'categories',
   'products',
   'stores',
-  'storeShelfOrders',
   'shoppingListItems',
   'priceRecords',
   'foodGroups',

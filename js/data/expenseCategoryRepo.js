@@ -3,19 +3,13 @@ import { db } from './db.js';
 import { newId } from '../lib/util.js';
 import { nameKey } from '../domain/product.js';
 import { ValidationError } from './productRepo.js';
-import { PALETTE_SIZE } from '../domain/kakeibo.js';
 import { t } from '../lib/i18n.js';
 
-/** 並び順どおりの全カテゴリ（支出・収入の両方） */
+/** 並び順どおりの全カテゴリ（色は持たない。expenseCategoryColors() で決める） */
 export async function listExpenseCategories() {
   const all = await db.expenseCategories.toArray();
-  return all.sort((a, b) => a.defaultOrder - b.defaultOrder);
-}
-
-/** 支出用または収入用だけ */
-export async function listByType(type) {
-  const all = await listExpenseCategories();
-  return all.filter((c) => c.type === type);
+  // 収入のカテゴリは v1.24 でなくした（整理前の端末から同期で入ってくることがある）
+  return all.filter((c) => c.type !== 'income').sort((a, b) => a.defaultOrder - b.defaultOrder);
 }
 
 function checkName(raw) {
@@ -26,22 +20,20 @@ function checkName(raw) {
 }
 
 /** 同じグループの中では、同じ名前を付けられない（別のグループなら「その他」などが重なってもよい） */
-function assertUnique(all, { name, type, groupId }, exceptId) {
+function assertUnique(all, { name, groupId }, exceptId) {
   const key = nameKey(name);
-  const dup = all.some((c) => c.id !== exceptId && c.type === type && (c.groupId ?? null) === groupId && nameKey(c.name) === key);
+  const dup = all.some((c) => c.id !== exceptId && c.type !== 'income' && (c.groupId ?? null) === groupId && nameKey(c.name) === key);
   if (dup) throw new ValidationError({ name: '同じ名前のカテゴリがすでにあります' });
 }
 
-export async function addExpenseCategory({ name: rawName, colorIndex = null, groupId = null, type = 'expense' }) {
+export async function addExpenseCategory({ name: rawName, groupId = null }) {
   const name = checkName(rawName);
   return db.transaction('rw', db.expenseCategories, async () => {
     const all = await db.expenseCategories.toArray();
-    assertUnique(all, { name, type, groupId: groupId || null });
+    assertUnique(all, { name, groupId: groupId || null });
     const cat = {
       id: newId(),
       name,
-      type,
-      colorIndex: colorIndex == null ? all.length % PALETTE_SIZE : Number(colorIndex) || 0, // フォームからは文字で来る
       groupId: groupId || null,
       defaultOrder: Math.max(0, ...all.map((c) => c.defaultOrder)) + 1,
     };
@@ -50,15 +42,15 @@ export async function addExpenseCategory({ name: rawName, colorIndex = null, gro
   });
 }
 
-export async function updateExpenseCategory(id, { name: rawName, colorIndex, groupId }) {
+export async function updateExpenseCategory(id, { name: rawName, groupId }) {
   const name = checkName(rawName);
   await db.transaction('rw', db.expenseCategories, async () => {
     const all = await db.expenseCategories.toArray();
     const me = all.find((c) => c.id === id);
     if (!me) return;
     const next = groupId || null;
-    assertUnique(all, { name, type: me.type, groupId: next }, id);
-    const changes = { name, colorIndex: Number(colorIndex) || 0, groupId: next };
+    assertUnique(all, { name, groupId: next }, id);
+    const changes = { name, groupId: next };
     // 別のグループに移したら、そのグループの最後に置く
     if (next !== (me.groupId ?? null)) changes.defaultOrder = Math.max(0, ...all.map((c) => c.defaultOrder)) + 1;
     await db.expenseCategories.update(id, changes);
@@ -76,8 +68,8 @@ export async function moveExpenseCategory(id, groupId, { beforeId = null, afterI
     const me = all.find((c) => c.id === id);
     if (!me) return;
     const next = groupId || null;
-    if (next !== (me.groupId ?? null)) assertUnique(all, { name: me.name, type: me.type, groupId: next }, id);
-    const ids = all.filter((c) => c.type === me.type && (c.groupId ?? null) === next && c.id !== id).map((c) => c.id);
+    if (next !== (me.groupId ?? null)) assertUnique(all, { name: me.name, groupId: next }, id);
+    const ids = all.filter((c) => (c.groupId ?? null) === next && c.id !== id).map((c) => c.id);
     const at = beforeId ? ids.indexOf(beforeId) : afterId ? ids.indexOf(afterId) + 1 : ids.length;
     ids.splice(at < 0 ? ids.length : at, 0, id);
     await db.expenseCategories.update(id, { groupId: next });
@@ -133,13 +125,11 @@ export function countTransactionsInCategory(id) {
   return db.transactions.where('categoryId').equals(id).count();
 }
 
-/** 削除する。使っている記録・固定費があれば削除できない */
+/** 削除する。使っている記録があれば削除できない */
 export async function deleteExpenseCategory(id) {
-  await db.transaction('rw', db.expenseCategories, db.transactions, db.fixedCosts, async () => {
+  await db.transaction('rw', db.expenseCategories, db.transactions, async () => {
     const n = await db.transactions.where('categoryId').equals(id).count();
     if (n) throw new ValidationError({ name: t('このカテゴリの記録が{n}件あるため削除できません', { n }) });
-    const f = await db.fixedCosts.where('categoryId').equals(id).count();
-    if (f) throw new ValidationError({ name: t('このカテゴリの固定費が{n}件あるため削除できません', { n: f }) });
     await db.expenseCategories.delete(id);
   });
 }

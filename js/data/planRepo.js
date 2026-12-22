@@ -41,10 +41,6 @@ async function writeOrder(ids) {
   for (let i = 0; i < ids.length; i++) await db.plans.update(ids[i], { sortOrder: i + 1 });
 }
 
-export async function setPlanDone(id, done) {
-  await db.plans.update(id, { done: !!done, updatedAt: nowIso() });
-}
-
 /**
  * ドラッグで動かした時：月と、月の中の並びを変える。month は YYYY-MM、未定は null
  * @param {{beforeId?:string|null, afterId?:string|null}} at 置いた場所のすぐ下・すぐ上の予定

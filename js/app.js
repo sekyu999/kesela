@@ -8,6 +8,7 @@ import { startScreen } from './ui/startScreen.js';
 import * as settings from './screens/settings.js';
 import { db, SYNC } from './data/db.js';
 import { prepareCloudData } from './data/sync.js';
+import { tidyDatabase } from './data/tidyRepo.js';
 import { setSyncEnabled } from './data/syncConfig.js';
 import { bindLoginSheet } from './screens/loginSheet.js';
 import { requestPersistence } from './data/storage.js';
@@ -111,11 +112,16 @@ async function start() {
     screenEl.replaceChildren(p);
     return;
   }
+  let ready = true;
   if (SYNC) {
     const r = await prepareCloudData();
+    ready = r !== 'offline';
     if (r === 'moved') toast(t('この端末のデータをクラウドに移しました'));
     else if (r === 'offline') toast(t('インターネットにつながっていないため、まだ同期できていません'));
   }
+
+  // 使わなくなった項目の整理（データの版が上がった時に1回だけ）。失敗しても、アプリはそのまま使える
+  if (ready) await tidyDatabase().catch((e) => console.error(e));
 
   // 起動時の画面（設定で変えられる。初期値は家計）
   if (!location.hash && startScreen() === 'goals' && (await goals.hasNote())) history.replaceState(null, '', '#/goals');

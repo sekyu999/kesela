@@ -182,7 +182,7 @@ function planRow(p) {
 /** 追加・編集シート */
 async function openPlanSheet(id, defaultKind = 'buy') {
   const plan = id ? await getPlan(id) : null;
-  const v = plan ?? { kind: defaultKind, title: '', price: '', month: thisMonth(), memo: '', url: '', done: false };
+  const v = plan ?? { kind: defaultKind, title: '', price: '', month: thisMonth(), memo: '', url: '' };
   const sheet = openSheet({
     title: t(plan ? '編集' : '追加'),
     body: `

@@ -10,12 +10,13 @@
 
 import { splitCategories, mergeCategories, reorganizeCategories } from './categories.js';
 import { PALETTE_SIZE } from './kakeibo.js';
+import { tidyData } from './tidy.js';
 import { newId } from '../lib/util.js';
 
 export const APP_ID = 'kesela';
 /** 以前のアプリ名（この名前のバックアップも読み込める） */
 export const OLD_APP_IDS = ['yuteli'];
-export const CURRENT_SCHEMA_VERSION = 9;
+export const CURRENT_SCHEMA_VERSION = 10;
 
 /**
  * 読み込み失敗の結果。error は日本語の文（テスト・ログ用）、
@@ -62,8 +63,6 @@ const RULES = {
               : null,
   stores: (r) =>
     !isStr(r.name) ? 'name' : !isNumOrNone(r.colorIndex) ? 'colorIndex' : !isNumOrNone(r.sortOrder) ? 'sortOrder' : null,
-  storeShelfOrders: (r) =>
-    !isStr(r.storeId) ? 'storeId' : !isStr(r.categoryId) ? 'categoryId' : !isNum(r.sortOrder) ? 'sortOrder' : null,
   shoppingListItems: (r) =>
     !isStr(r.name) ? 'name' : !isNum(r.quantity) ? 'quantity' : !isStrOrNull(r.productId) ? 'productId' : null,
   foodGroups: (r) =>
@@ -89,15 +88,7 @@ const RULES = {
   expenseGroups: (r) =>
     !isStr(r.name) ? 'name' : !isNumOrNone(r.colorIndex) ? 'colorIndex' : !isNum(r.sortOrder) ? 'sortOrder' : null,
   expenseCategories: (r) =>
-    !isStr(r.name)
-      ? 'name'
-      : !isKind(r.type)
-        ? 'type'
-        : !isNum(r.defaultOrder)
-          ? 'defaultOrder'
-          : !isStrOrNull(r.groupId)
-            ? 'groupId'
-            : null,
+    !isStr(r.name) ? 'name' : !isNum(r.defaultOrder) ? 'defaultOrder' : !isStrOrNull(r.groupId) ? 'groupId' : null,
   transactions: (r) =>
     !isKind(r.type)
       ? 'type'
@@ -141,11 +132,9 @@ const RULES = {
         ? 'storeId'
         : !isNum(r.price)
           ? 'price'
-          : !isNum(r.quantity)
-            ? 'quantity'
-            : !isStr(r.purchasedAt)
-              ? 'purchasedAt'
-              : null,
+          : !isStr(r.purchasedAt)
+            ? 'purchasedAt'
+            : null,
 };
 
 export const BACKUP_TABLES = Object.keys(RULES);
@@ -213,6 +202,12 @@ const MIGRATIONS = {
     b.data.expenseGroups ??= [];
     return b;
   },
+  // 版9 → 版10：使わなくなった項目・お店ごとのカテゴリ順を取り除く（js/domain/tidy.js）
+  10: (b) => {
+    delete b.data.storeShelfOrders;
+    b.data = tidyData(b.data);
+    return b;
+  },
   // 版6 → 版7：固定費に色と12か月の金額、お店に並び順
   7: (b) => {
     (b.data.stores ?? []).forEach((x, i) => {
@@ -241,10 +236,11 @@ const MIGRATIONS = {
   },
 };
 
-/** バックアップ用のオブジェクトを作る（settings：プロフィールなどの設定） */
+/** バックアップ用のオブジェクトを作る（settings：プロフィールなどの設定）。使わない項目は書き出さない */
 export function buildBackup(data, exportedAt, settings = {}) {
   const out = { app: APP_ID, schemaVersion: CURRENT_SCHEMA_VERSION, exportedAt, settings, data: {} };
-  for (const t of BACKUP_TABLES) out.data[t] = data[t] ?? [];
+  const tidy = tidyData(data);
+  for (const t of BACKUP_TABLES) out.data[t] = tidy[t] ?? [];
   return out;
 }
 

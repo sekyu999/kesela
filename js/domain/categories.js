@@ -2,8 +2,14 @@
 // 経緯：v1.2 で「野菜・果物」などを分けたが、v1.3 で「・」でまとめた形に戻した（缶詰は残す）。
 // v1.12 でまた分け、豆類・お菓子・冷凍を足して並びも変えた（reorganizeCategories）
 
-/** 初期カテゴリ（並び順どおり。v1.12） */
+/** 初期カテゴリ（並び順どおり。v1.24 で自分の使っている形に合わせた） */
 export const DEFAULT_CATEGORIES = [
+  '野菜', 'きのこ', '果物', '豆類', '乳製品', '肉', '魚', '調味料', '麺', 'お菓子',
+  '缶詰', '飲料', 'お酒', '日用品', 'パン', '米', '卵', '冷凍', 'その他',
+];
+
+/** v1.12 の移行で使う、その時の初期カテゴリ（移行の結果が変わらないよう、上とは別に残す） */
+export const V12_CATEGORIES = [
   '野菜', '果物', '豆類', '乳製品', '肉', '魚', '調味料', '麺', '缶詰',
   '飲料', '日用品', 'パン', '米', '卵', 'お菓子', '冷凍', 'その他',
 ];
@@ -133,7 +139,7 @@ export function mergeCategories({ categories, storeShelfOrders, products, shoppi
  * - まとめたカテゴリ（野菜・果物 など）は先頭の名前に改名し、商品・リスト項目はそのまま（野菜に残る）。
  *   同じ名前のカテゴリがすでにあれば、そちらへ商品・リスト項目・売り場順を移して元を消す
  * - 足りない初期カテゴリ（果物・お菓子・冷凍 など）を追加
- * - 並び順は DEFAULT_CATEGORIES どおり。自分で作ったカテゴリは「その他」の前に、今の順のまま
+ * - 並び順は V12_CATEGORIES どおり。自分で作ったカテゴリは「その他」の前に、今の順のまま
  * - お店ごとの売り場順：分けて増えたカテゴリは元の直後、それ以外の新しいカテゴリは最後に
  * @param {{categories:Array, storeShelfOrders:Array, products:Array, shoppingListItems:Array}} data
  * @param {() => string} newId
@@ -186,11 +192,11 @@ export function reorganizeCategories({ categories, storeShelfOrders, products, s
     after.set(baseId, [...(after.get(baseId) ?? []), ...added]);
     moveGuessed(baseId, parts);
   }
-  for (const name of DEFAULT_CATEGORIES) if (!byName(name)) cats.push({ id: newId(), name, defaultOrder: 0 });
+  for (const name of V12_CATEGORIES) if (!byName(name)) cats.push({ id: newId(), name, defaultOrder: 0 });
 
   // 並び：初期カテゴリの順 → 自分で作ったもの → その他
   const rank = (c) => {
-    const i = DEFAULT_CATEGORIES.indexOf(c.name);
+    const i = V12_CATEGORIES.indexOf(c.name);
     if (c.name === 'その他') return 10000;
     return i >= 0 ? i : 1000 + c.defaultOrder;
   };

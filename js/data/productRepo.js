@@ -1,5 +1,4 @@
 // 商品マスタの読み書き
-// 購入済み抑制フラグ（autoAddSuppressed）の切り替えはこのファイルの中だけで行う。
 import { db } from './db.js';
 import { newId, nowIso } from '../lib/util.js';
 import { round2 } from '../domain/consumption.js';
@@ -14,7 +13,6 @@ import { validateProductInput, nameKey } from '../domain/product.js';
  * @property {number} targetStock
  * @property {number|null} packageContent 内容量（任意。g / ml / 個 に正規化済み）
  * @property {'g'|'ml'|'個'|null} packageContentUnit
- * @property {boolean} autoAddSuppressed  購入済みのため自動追加を止めている
  * @property {{breakfast:number, lunch:number, dinner:number}} consumption 毎日の量（入力単位）
  * @property {number|null} gramsPerUnit   入力単位1つの重さ g（個・パックで入力する場合の栄養計算用）
  * @property {{source:'mext'|'label', code?:string, name:string, per100g:object, basisGrams?:number}|null} nutrition
@@ -84,7 +82,6 @@ export async function createProduct(raw) {
   const product = {
     id: newId(),
     ...r.value,
-    autoAddSuppressed: false,
     sortOrder: 0, // 下で末尾の番号にする
     createdAt: t,
     updatedAt: t,
@@ -99,7 +96,6 @@ export async function createProduct(raw) {
 
 /**
  * 編集フォームの内容で商品を更新する。入力が不正なら ValidationError。
- * 在庫数か目標在庫が変わったら購入済み抑制を解除する。
  */
 export async function saveProduct(id, raw) {
   const r = validateProductInput(raw);
@@ -154,21 +150,8 @@ export async function changeStock(id, delta) {
     const cur = await db.products.get(id);
     if (!cur) return;
     const next = Math.min(999, Math.max(0, round2(cur.currentStock + delta)));
-    await applyChanges(id, { currentStock: next }, { userChangedStock: true });
+    await applyChanges(id, { currentStock: next });
   });
-}
-
-/**
- * 購入済み抑制フラグを設定する（買い物リストで購入済みにした時・取り消した時に使う）。
- * updatedAt は変えない（ユーザーが商品を編集したわけではないため）。
- */
-export async function setSuppressed(id, flag) {
-  await db.products.update(id, { autoAddSuppressed: !!flag });
-}
-
-/** 「見直し完了」：全商品の購入済み抑制を解除する */
-export async function clearAllSuppression() {
-  await db.products.toCollection().modify({ autoAddSuppressed: false });
 }
 
 /**
@@ -198,21 +181,15 @@ export async function countRelated(id) {
 
 /**
  * 変更を書き込む共通処理。必ずトランザクションの中から呼ぶ。
- * ユーザーが在庫数か目標在庫を変えたら購入済み抑制を解除する。
  */
-async function applyChanges(id, changes, { userChangedStock = false } = {}) {
+async function applyChanges(id, changes) {
   const cur = await db.products.get(id);
   if (!cur) throw new Error('商品が見つかりません');
-  const stockChanged =
-    userChangedStock ||
-    ('currentStock' in changes && Math.abs(changes.currentStock - cur.currentStock) > 0.004) ||
-    ('targetStock' in changes && changes.targetStock !== cur.targetStock);
   const next = { ...changes, updatedAt: nowIso() };
   delete next.id;
   delete next.createdAt;
   delete next.ownConsumption;
   delete next.groupIds;
-  if (stockChanged) next.autoAddSuppressed = false;
   await db.products.update(id, next);
 }
 

@@ -1011,10 +1011,6 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 
 /* 円グラフ（ドーナツ）。名前は輪の上に出す */
 .kb-donut { display: block; width: 190px; height: 190px; margin: 4px auto 0; }
-.kb-slice-label {
-  fill: #fff; font-size: 3.1px; font-weight: 700; text-anchor: middle; dominant-baseline: middle;
-  paint-order: stroke; stroke: rgb(0 0 0 / 0.3); stroke-width: 0.5px; stroke-linejoin: round;
-}
 .kb-slice { transition: none; }
 .kb-legend { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .kb-legend li { display: flex; align-items: center; gap: 7px; min-height: 22px; font-size: var(--fz-sub); }
@@ -1124,7 +1120,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .quick-form .calc-pad { margin-top: 6px; gap: 5px; }
 .quick-form .calc-key { min-height: 40px; }
 .quick-form .chip-grid { gap: 5px; margin-top: 10px; }
-.quick-form .chip-cat { min-height: 32px; padding: 0 9px; font-size: calc(14px * var(--fs)); }
+.quick-form .chip-cat { gap: 5px; min-height: 32px; padding: 0 9px; font-size: calc(14px * var(--fs)); }
 .quick-form .quick-date { flex: none; width: 10.5em; }
 .quick-form .quick-row { flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 /* 候補は行の中ではなく、欄の下いっぱいに出す */
@@ -1308,16 +1304,6 @@ html { overflow-anchor: none; }
 .icon-picker button[aria-checked="true"] .mark.is-none { background: var(--border); }
 .icon-picker.is-compact { grid-auto-columns: 48px; }
 
-/* 家計のカテゴリ：グループごとの行（記録） */
-.chip-groups { display: grid; gap: 8px; }
-.quick-form .chip-groups { margin-top: 10px; gap: 6px; }
-.quick-form .chip-groups .chip-grid { margin-top: 0; }
-.chip-group { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: 6px; align-items: start; }
-.chip-group-name {
-  display: flex; align-items: center; min-height: 32px; overflow-wrap: anywhere;
-  font-size: var(--fz-sub); font-weight: 700; line-height: 1.25; color: var(--text-sub);
-}
-.tx-form .chip-group-name { min-height: 40px; }
 /* グループを選ぶチップ */
 .chip-radio { position: relative; margin: 0 !important; cursor: pointer; }
 .chip-radio input { position: absolute; opacity: 0; pointer-events: none; }
@@ -1342,3 +1328,7 @@ html { overflow-anchor: none; }
 .kb-legend-cols .kb-legend li:has(> .kb-legend-children) { display: block; }
 .kb-legend-children { margin: 0 0 4px 5px !important; padding-left: 10px; border-left: 2px solid var(--border); }
 .kb-legend-children .kb-legend-row { padding: 3px 0; }
+
+/* ===== v1.24 ===== */
+.kb-legend-row .kb-dot.is-group { margin-top: 1px; }
+.kb-legend-children .kb-dot { width: 10px; height: 10px; }

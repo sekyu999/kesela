@@ -13,7 +13,7 @@ import { nameKey } from '../domain/product.js';
 import { listStores } from '../data/storeRepo.js';
 import { savePrice, getPriceRecord, listAllRecords } from '../data/priceRepo.js';
 import { INPUT_UNITS } from '../domain/units.js';
-import { newestFirst, validatePriceInput } from '../domain/pricing.js';
+import { newestFirst, pricePerItem, validatePriceInput } from '../domain/pricing.js';
 import { openAddStoreSheet } from './storesSheet.js';
 import { esc, todayLocal } from '../lib/util.js';
 import { t } from '../lib/i18n.js';
@@ -126,8 +126,7 @@ export async function openPriceSheet(preset = {}) {
 
   // ---- 直す：その記録の内容を入れて、直した時点で保存する ----
   if (editing) {
-    // v1.10 までの記録は合計額＋数量なので、1つあたりに直して出す
-    field('price').value = Math.round(editing.price / (editing.quantity || 1));
+    field('price').value = Math.round(pricePerItem(editing));
     field('packageContent').value = editing.packageContent ?? '';
     field('packageContentUnit').value = editing.packageContentUnit ?? product?.packageContentUnit ?? 'g';
     field('memo').value = editing.memo ?? '';
@@ -174,7 +173,7 @@ export async function openPriceSheet(preset = {}) {
         else {
           // 名前が未登録なら「在庫を管理しない商品」としてその場で作る。
           // 価格が不正な時に商品だけ残らないよう、全部の欄を確かめてから作る
-          const checked = validatePriceInput({ ...values, productId: 'new', quantity: 1, purchasedAt: todayLocal() });
+          const checked = validatePriceInput({ ...values, productId: 'new', purchasedAt: todayLocal() });
           const errors = checked.ok ? {} : { ...checked.errors };
           if (!name) errors.productName = '商品名を入力してください';
           else if (!values.newCategoryId) errors.newCategoryId = 'カテゴリを選んでください';

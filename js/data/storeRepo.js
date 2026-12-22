@@ -1,6 +1,5 @@
 // 店舗の読み書き
-// カテゴリの並びは店舗ごとに持たず、メインのカテゴリの並びに合わせる（v1.22）。
-// 以前の売り場順（storeShelfOrders）は読まないが、古いバックアップを扱えるようテーブルは残している
+// カテゴリの並びは店舗ごとに持たず、メインのカテゴリの並びに合わせる（v1.22）
 import { db } from './db.js';
 import { newId, nowIso } from '../lib/util.js';
 import { nameKey } from '../domain/product.js';
@@ -63,14 +62,11 @@ export async function renameStore(id, rawName) {
   });
 }
 
-/** 店舗を削除する。売り場順とその店舗の価格記録も削除する */
+/** 店舗を削除する。その店舗の価格記録も削除する */
 export async function deleteStore(id) {
-  await db.transaction('rw', db.stores, db.storeShelfOrders, db.priceRecords, db.meta, async () => {
-    await db.storeShelfOrders.where('storeId').equals(id).delete();
+  await db.transaction('rw', db.stores, db.priceRecords, async () => {
     await db.priceRecords.where('storeId').equals(id).delete();
     await db.stores.delete(id);
-    const sel = await db.meta.get('selectedStoreId');
-    if (sel?.value === id) await db.meta.delete('selectedStoreId');
   });
 }
 

@@ -11,13 +11,14 @@ import { listByMonth, listBetween, listReserveRows } from '../data/transactionRe
 import { listExpenseCategories, listExpenseGroups } from '../data/expenseCategoryRepo.js';
 import { listFixedCosts, generateFixedRows } from '../data/fixedCostRepo.js';
 import { getMeta, META } from '../data/metaRepo.js';
-import { summarize, byCategory, donutSlices, monthOf, resolveSavingsGoal, reserveState, lastMonths, monthlyTotals, expenseCategoryName } from '../domain/kakeibo.js';
+import { summarize, byCategory, donutSlices, monthOf, resolveSavingsGoal, reserveState, lastMonths, monthlyTotals, expenseCategoryName, expenseCategoryColors } from '../domain/kakeibo.js';
 import { thisMonth, addMonths } from '../domain/plans.js';
 import { weekDays, weekStart } from '../ui/weekStart.js';
 import * as budget from './budget.js';
 import { openTransactionSheet, quickFormHtml, bindQuickForm } from './kakeiboSheet.js';
 import { openSavingsGoalSheet, openCategoryList, openFixedCostList, openReserveSheet } from './kakeiboSettings.js';
 import { PEN_ICON } from '../ui/icons.js';
+import { swatchColor } from '../ui/swatch.js';
 import { todayLocal, esc } from '../lib/util.js';
 import { t, money, monthText, dateShort } from '../lib/i18n.js';
 
@@ -197,7 +198,7 @@ function mountMonth(el) {
           ${freeHtml(s)}
         </section>
         ${donutHtml(allCats, s)}
-        ${reserveHtml(rs, categories, fixedCosts, groups)}
+        ${reserveHtml(rs, sourceFinder(state))}
         ${yearHtml(state.yearRows)}
       </div>`;
   }
@@ -253,12 +254,10 @@ function freeHtml(s) {
  * 「4か月に10万円」なら、その4か月の間は月が変わっても同じ枠・同じ記録を出す。
  * 未設定なら設定のボタンだけ出す
  */
-function reserveHtml(rs, categories = [], fixedCosts = [], groups = []) {
+function reserveHtml(rs, sourceOf) {
   if (!rs) {
     return `<button type="button" class="btn btn-block" data-action="reserve">${t('予備費を設定')}</button>`;
   }
-  const catById = new Map(categories.map((c) => [c.id, c]));
-  const fxById = new Map(fixedCosts.map((f) => [f.id, f]));
   return `<section class="card kb-reserve ${rs.over ? 'is-over' : ''}">
     <div class="kb-free-head">
       <span>${t('予備費')}<button type="button" class="stat-edit" data-action="reserve" aria-label="${esc(t('予備費を編集'))}">${PEN_ICON}</button></span>
@@ -272,11 +271,10 @@ function reserveHtml(rs, categories = [], fixedCosts = [], groups = []) {
       rs.rows.length
         ? `<ul class="list compact-list">${rs.rows
             .map((r) => {
-              const src = r.fixedCostId ? fxById.get(r.fixedCostId) : catById.get(r.categoryId);
-              const name = (r.fixedCostId ? src?.name : expenseCategoryName(src, groups)) || t('未分類');
+              const { name, color } = sourceOf(r);
               return `<li class="kb-row">
                 <button type="button" class="row-button" data-action="edit" data-id="${r.id}">
-                  <span class="kb-dot" style="background:var(--swatch-${(src?.colorIndex ?? 0) + 1})" aria-hidden="true"></span>
+                  <span class="kb-dot" style="background:${color}" aria-hidden="true"></span>
                   <span class="grow kb-name">${r.memo ? esc(r.memo) : ''}<span class="kb-memo">${esc(name)}</span></span>
                   <span class="kb-amount">${money(r.amount)}</span>
                 </button>
@@ -289,47 +287,54 @@ function reserveHtml(rs, categories = [], fixedCosts = [], groups = []) {
 }
 
 /**
- * 区切りの色。固定費は、同じ色番号のカテゴリと混ざらないように明るくする
+ * 記録1件の名前と色を引く関数を作る（固定費なら固定費の、そうでなければカテゴリの名前と色）
+ * @returns {(r:object) => {name:string, color:string}}
  */
-function sliceColor(row) {
-  return `var(--swatch-${(row.colorIndex ?? 0) + 1})`;
+function sourceFinder({ categories, groups, fixedCosts }) {
+  const catById = new Map(categories.map((c) => [c.id, c]));
+  const fxById = new Map(fixedCosts.map((f) => [f.id, f]));
+  const colors = expenseCategoryColors(categories, groups);
+  return (r) => {
+    const fx = fxById.get(r.fixedCostId);
+    if (fx) return { name: fx.name, color: swatchColor(fx.colorIndex) };
+    const cat = catById.get(r.categoryId);
+    if (!cat) return { name: t('未分類'), color: 'var(--text-sub)' };
+    const { colorIndex, shade } = colors.get(cat.id);
+    return { name: expenseCategoryName(cat, groups), color: swatchColor(colorIndex, shade) };
+  };
 }
+
+const rowColor = (row) => swatchColor(row.colorIndex, row.shade);
 
 /** 凡例の丸。固定費は同じ色のまま斜線を重ねて見分ける */
 function dotStyle(row) {
-  const c = sliceColor(row);
+  const c = rowColor(row);
   return row.fixedCostId
     ? `background:${c};background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.62) 0 1.6px,transparent 1.6px 4px)`
     : `background:${c}`;
 }
 
-/** 円グラフ（名前を輪の中に出す） */
+/** 円グラフ。グループは、中のカテゴリに分けて続けて並べる（名前は下の凡例で見る） */
 function donutSvg(rows, label) {
-  const slices = donutSlices(rows);
+  const slices = donutSlices(rows.flatMap((r) => (r.children.length ? r.children : [r])));
   // 半径 15.9155 の円は一周がちょうど 100。長さをそのまま割合（％）として使える
   const R = 15.9155;
+  // 隣どうしの境目が分かるよう、少しだけすき間を空ける
+  const gap = slices.length > 1 ? 0.5 : 0;
   // 固定費は同じ色のまま、上から斜線のパターンを重ねて見分けられるようにする
   const ring = slices
     .map((s) => {
-      const dash = `stroke-dasharray="${s.length} ${100 - s.length}" stroke-dashoffset="${-s.offset}"`;
+      const len = Math.max(s.length - gap, 0.2);
+      const dash = `stroke-dasharray="${len} ${100 - len}" stroke-dashoffset="${-s.offset}"`;
       const arc = (stroke) =>
-        `<circle cx="21" cy="21" r="${R}" fill="none" stroke="${stroke}" stroke-width="10" ${dash} data-slice="${esc(s.key)}"></circle>`;
-      return arc(sliceColor(s)) + (s.fixedCostId ? arc('url(#kb-fx-stripe)') : '');
-    })
-    .join('');
-  const labels = slices
-    .filter((s) => s.ratio >= 0.12)
-    .map((s) => {
-      const mid = ((s.offset + s.length / 2) / 100) * 2 * Math.PI - Math.PI / 2;
-      return `<text class="kb-slice-label" x="${(21 + Math.cos(mid) * R).toFixed(2)}" y="${(21 + Math.sin(mid) * R).toFixed(2)}">${esc(s.name)}</text>`;
+        `<circle cx="21" cy="21" r="${R}" fill="none" style="stroke:${stroke}" stroke-width="10" ${dash} data-slice="${esc(s.key)}"></circle>`;
+      return arc(rowColor(s)) + (s.fixedCostId ? arc('url(#kb-fx-stripe)') : '');
     })
     .join('');
   return `<svg class="kb-donut" viewBox="0 0 42 42" role="img" aria-label="${esc(label)}">
       <g transform="rotate(-90 21 21)">
-        <circle cx="21" cy="21" r="${R}" fill="none" stroke="var(--border)" stroke-width="10"></circle>
-        ${ring}
+        ${slices.length ? ring : `<circle cx="21" cy="21" r="${R}" fill="none" stroke="var(--border)" stroke-width="10"></circle>`}
       </g>
-      ${labels}
     </svg>`;
 }
 
@@ -343,7 +348,7 @@ function donutHtml(allCats, s) {
   // グループは、その下に中のカテゴリを字下げして並べる
   const item = (c) => `<li>
     <button type="button" class="kb-legend-row" data-slice="${esc(c.key)}">
-      <span class="kb-dot" style="${dotStyle(c)}"></span>
+      <span class="kb-dot ${c.children.length ? 'is-group' : ''}" style="${dotStyle(c)}"></span>
       <span class="grow">
         <span class="kb-legend-name">${esc(c.name)}</span>
         <span class="kb-legend-sub">${Math.round(c.ratio * 100)}% ${money(c.amount)}</span>
@@ -487,7 +492,7 @@ function mountCalendar(el) {
 
   function render() {
     if (!state) return;
-    const { rows, categories, groups, fixedCosts } = state;
+    const { rows } = state;
     navEl.innerHTML = monthNavHtml(viewMonth);
 
     const [y, m] = viewMonth.split('-').map(Number);
@@ -524,7 +529,7 @@ function mountCalendar(el) {
     bodyEl.innerHTML = `
       <ul class="kb-cal-dow" aria-hidden="true">${weekDays(DOW).map((d) => `<li>${t(d)}</li>`).join('')}</ul>
       <ul class="kb-cal">${cells.join('')}</ul>
-      ${dayListHtml(rows, categories, fixedCosts, groups)}`;
+      ${dayListHtml(rows, sourceFinder(state))}`;
   }
 
   function subscribe() {
@@ -548,10 +553,8 @@ function mountCalendar(el) {
 }
 
 /** 記録を日付ごとにまとめた一覧（色の丸とメモだけ。カテゴリ名は丸の色で表す） */
-function dayListHtml(rows, categories, fixedCosts, groups) {
+function dayListHtml(rows, sourceOf) {
   if (!rows.length) return `<div class="placeholder">${t('この月の記録はまだありません。')}</div>`;
-  const catById = new Map(categories.map((c) => [c.id, c]));
-  const fxById = new Map(fixedCosts.map((f) => [f.id, f]));
   const days = new Map();
   for (const r of rows) {
     if (!days.has(r.date)) days.set(r.date, []);
@@ -563,19 +566,17 @@ function dayListHtml(rows, categories, fixedCosts, groups) {
       const total = list.reduce((s, r) => s + (r.type === 'expense' ? Number(r.amount) || 0 : 0), 0);
       return `<section class="kb-day">
         <h3 class="section-title kb-day-head"><span>${dateShort(date)}</span><span>${money(total)}</span></h3>
-        <ul class="list compact-list">${list.map((r) => dayRowHtml(r, catById, fxById, groups)).join('')}</ul>
+        <ul class="list compact-list">${list.map((r) => dayRowHtml(r, sourceOf)).join('')}</ul>
       </section>`;
     })
     .join('');
 }
 
-function dayRowHtml(r, catById, fxById, groups) {
-  const fx = r.fixedCostId ? fxById.get(r.fixedCostId) : null;
-  const src = fx ?? catById.get(r.categoryId);
-  const name = (fx?.name ?? expenseCategoryName(catById.get(r.categoryId), groups)) || t('未分類');
+function dayRowHtml(r, sourceOf) {
+  const { name, color } = sourceOf(r);
   return `<li class="kb-row ${r.type === 'income' ? 'is-income' : ''}">
     <button type="button" class="row-button" data-action="edit" data-id="${r.id}">
-      <span class="kb-dot" style="background:var(--swatch-${(src?.colorIndex ?? 0) + 1})" aria-hidden="true"></span>
+      <span class="kb-dot" style="background:${color}" aria-hidden="true"></span>
       <span class="grow kb-name">${r.memo ? esc(r.memo) : `<span class="kb-memo">${esc(name)}</span>`}${
         r.reserve ? `<span class="badge badge-muted">${t('予備費')}</span>` : ''
       }<span class="visually-hidden">${esc(name)}</span></span>

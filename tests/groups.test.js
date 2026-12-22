@@ -104,7 +104,7 @@ test('分けたカテゴリを「・」でまとめ直す（商品・リスト�
 });
 
 test('v1.12 のカテゴリに組み直す（分ける・名前を変える・足す・並べる）', async () => {
-  const { reorganizeCategories, DEFAULT_CATEGORIES } = await import('../js/domain/categories.js');
+  const { reorganizeCategories, V12_CATEGORIES } = await import('../js/domain/categories.js');
   let n = 0;
   const r = reorganizeCategories(
     {
@@ -126,7 +126,7 @@ test('v1.12 のカテゴリに組み直す（分ける・名前を変える・�
     () => `new${++n}`
   );
   const names = r.categories.map((c) => c.name);
-  assert.deepEqual(names, [...DEFAULT_CATEGORIES.slice(0, -1), '自分の', 'その他']);
+  assert.deepEqual(names, [...V12_CATEGORIES.slice(0, -1), '自分の', 'その他']);
   assert.deepEqual(r.categories.map((c) => c.defaultOrder), names.map((_, i) => i + 1));
   assert.equal(r.categories.find((c) => c.id === 'n').name, '豆類');
   assert.equal(r.products[0].categoryId, 'n');

@@ -4,9 +4,9 @@ import { normalizeContent } from './units.js';
 /** 単位価格の基準：液体は100mlあたり、重量は100gあたり、個数は1個あたり */
 export const UNIT_BASE = { ml: 100, g: 100, 個: 1 }; // i18n-ignore
 
-/** 価格記録の1管理単位（1パック・1本…）あたりの価格 */
+/** 1つあたりの価格。v1.10 までの記録（合計額＋数量）が同期で入ってきた時のため、数量があれば割る */
 export function pricePerItem(record) {
-  return record.price / record.quantity;
+  return record.price / (record.quantity || 1);
 }
 
 /**
@@ -78,7 +78,7 @@ export const STALE_DAYS = 90;
 
 /**
  * 価格入力の検証と整形
- * 価格は「税込の支払額（合計）」、数量は「何パック買ったか」
+ * 価格は1つあたりの税込金額
  * @returns {{ ok:true, value:object } | { ok:false, errors:Record<string,string> }}
  */
 export function validatePriceInput(raw, today) {
@@ -92,9 +92,6 @@ export function validatePriceInput(raw, today) {
 
   const memo = String(raw.memo ?? '').trim();
   if (memo.length > MEMO_MAX) errors.memo = 'メモは短くしてください';
-
-  const quantity = Number(raw.quantity);
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) errors.quantity = '1以上の整数で入力してください';
 
   const purchasedAt = String(raw.purchasedAt ?? '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(purchasedAt) || Number.isNaN(Date.parse(purchasedAt)))
@@ -120,7 +117,6 @@ export function validatePriceInput(raw, today) {
       productId: raw.productId,
       storeId: raw.storeId,
       price,
-      quantity,
       packageContent,
       packageContentUnit,
       purchasedAt,

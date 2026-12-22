@@ -15,6 +15,7 @@ import {
   reserveState,
   validateReserveInput,
   expenseCategoryName,
+  expenseCategoryColors,
   groupExpenseCategories,
 } from '../js/domain/kakeibo.js';
 
@@ -85,7 +86,7 @@ test('固定費はカテゴリではなく固定費の名前と色でまとめ�
     rows.map((r) => [r.name, r.amount, r.colorIndex, r.fixedCostId]),
     [
       ['家賃', 92000, 4, 'f1'],
-      ['食費', 30000, 0, null],
+      ['食費', 30000, 9, null],
     ]
   );
 });
@@ -211,4 +212,20 @@ test('グループに入っているカテゴリは、グループでまとめ�
   assert.equal(expenseCategoryName(cats[2], groups), '日用品');
   // グループなしは最後。なくなったグループのカテゴリもそこに入る
   assert.deepEqual(groupExpenseCategories(cats, groups).map((s) => [s.group?.name ?? null, s.items.map((c) => c.id)]), [['食費', ['a', 'b']], [null, ['c', 'd']]]);
+});
+
+test('カテゴリの色：グループの色で、並び順が下ほど濃い', () => {
+  const groups = [{ id: 'g', name: '体験', colorIndex: 4, sortOrder: 1 }, { id: 'h', name: '1つだけ', colorIndex: 2, sortOrder: 2 }];
+  const cats = [...'abc'].map((id, i) => ({ id, name: id, defaultOrder: i + 1, groupId: 'g' })).concat({ id: 'd', name: 'd', defaultOrder: 1, groupId: 'h' });
+  const c = expenseCategoryColors(cats, groups);
+  assert.ok([...'abc'].every((id) => c.get(id).colorIndex === 4));
+  assert.ok(c.get('a').shade < c.get('b').shade && c.get('b').shade < c.get('c').shade);
+  assert.deepEqual(c.get('d'), { colorIndex: 2, shade: 0 });
+});
+
+test('固定費から入った記録・収入は、カテゴリがなくても直せる', () => {
+  const base = { amount: '100', date: '2026-12-01' };
+  assert.equal(validateTransactionInput({ ...base, type: 'expense' }).ok, false);
+  assert.equal(validateTransactionInput({ ...base, type: 'expense', fixedCostId: 'f' }).ok, true);
+  assert.equal(validateTransactionInput({ ...base, type: 'income' }).ok, true);
 });

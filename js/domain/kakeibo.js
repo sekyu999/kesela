@@ -13,24 +13,34 @@ import { addMonths } from './plans.js';
 /** 円グラフ・店舗の色に使うパレットの数（css の --swatch-1 … に対応） */
 export const PALETTE_SIZE = 10;
 
-/** 初期の家計簿カテゴリ（支出） */
-export const DEFAULT_EXPENSE_CATEGORIES = [
-  '食費',
-  '日用品',
-  '住居',
-  '水道・光熱',
-  '通信',
-  '交通',
-  '医療・衛生',
-  '交際・娯楽',
-  '衣服・美容',
-  '教養・趣味',
-  'サブスク',
-  'その他',
+/** 初期の家計のカテゴリ（グループの名前・色と、中のカテゴリ。どちらも並び順どおり。v1.24） */
+export const DEFAULT_EXPENSE_GROUPS = [
+  { name: '食費', colorIndex: 1, categories: ['健康', '嗜好', '外食'] }, // i18n-ignore
+  { name: '体験', colorIndex: 0, categories: ['恋愛', '友達', '知識', '趣味'] }, // i18n-ignore
+  { name: '環境', colorIndex: 2, categories: ['日用品', '仕事', 'インテリア'] }, // i18n-ignore
+  { name: '美容', colorIndex: 3, categories: ['服', 'サロン', 'コスメ'] }, // i18n-ignore
 ];
 
-/** 初期の家計簿カテゴリ（収入） */
-export const DEFAULT_INCOME_CATEGORIES = ['給与', '賞与', '副収入', 'その他'];
+/** グループに入っていないカテゴリの色（パレットの最後の灰色がかった紺） */
+const NO_GROUP_COLOR = PALETTE_SIZE - 1;
+/** 濃淡の幅（％）。いちばん上はこれだけ白を、いちばん下はこれだけ黒を混ぜる */
+const LIGHTEST = -50;
+const DARKEST = 28;
+
+/**
+ * カテゴリの色。グループの色をもとに、並び順が下になるほど濃くする
+ * @returns {Map<string, {colorIndex:number, shade:number}>} カテゴリID → 色（js/ui/swatch.js の swatchColor に渡す）
+ */
+export function expenseCategoryColors(categories, expenseGroups = []) {
+  const colors = new Map();
+  for (const { group, items } of groupExpenseCategories(categories, expenseGroups)) {
+    items.forEach((c, i) => {
+      const shade = items.length > 1 ? Math.round(LIGHTEST + ((DARKEST - LIGHTEST) * i) / (items.length - 1)) : 0;
+      colors.set(c.id, { colorIndex: group ? (group.colorIndex ?? 0) : NO_GROUP_COLOR, shade });
+    });
+  }
+  return colors;
+}
 
 /** YYYY-MM の最初の日と最後の日 */
 export function monthRange(month) {
@@ -109,15 +119,17 @@ export function summarize(transactions, { savingsGoal = 0 } = {}) {
 /**
  * 円グラフ・一覧用のまとまり（多い順）。ratio はその種類の合計に対する割合。
  * 固定費から入った記録は、カテゴリではなく**固定費そのもの**（名前と色）でまとめる。
- * グループに入っているカテゴリは、グループで1つにまとめ、中のカテゴリを children に入れる。
+ * グループに入っているカテゴリは、グループで1つにまとめ、中のカテゴリを children に入れる
+ * （children は並び順どおり＝色の薄い順）。
  * @returns {Array<{key:string, categoryId:string|null, fixedCostId:string|null, groupId:string|null,
- *                  name:string, colorIndex:number, amount:number, ratio:number, children:Array}>}
+ *                  name:string, colorIndex:number, shade:number, amount:number, ratio:number, children:Array}>}
  */
 export function byCategory(transactions, categories, fixedCosts = [], type = 'expense', expenseGroups = []) {
   const rows = transactions.filter((t) => t.type === type);
   const total = sumAmount(rows);
   const catById = new Map(categories.map((c) => [c.id, c]));
   const fxById = new Map(fixedCosts.map((f) => [f.id, f]));
+  const colors = expenseCategoryColors(categories, expenseGroups);
   const groups = new Map();
 
   for (const t of rows) {
@@ -129,7 +141,7 @@ export function byCategory(transactions, categories, fixedCosts = [], type = 'ex
       categoryId: fx ? null : (t.categoryId ?? null),
       fixedCostId: fx?.id ?? null,
       name: fx ? fx.name : (c?.name ?? '未分類'),
-      colorIndex: (fx ? fx.colorIndex : c?.colorIndex) ?? 0,
+      ...(fx ? { colorIndex: fx.colorIndex ?? 0, shade: 0 } : (colors.get(t.categoryId) ?? { colorIndex: NO_GROUP_COLOR, shade: 0 })),
       order: fx ? 10000 : (c?.defaultOrder ?? 9999),
       amount: 0,
     };
@@ -154,6 +166,7 @@ export function byCategory(transactions, categories, fixedCosts = [], type = 'ex
       groupId: g.id,
       name: g.name,
       colorIndex: g.colorIndex ?? 0,
+      shade: 0,
       order: g.sortOrder ?? 9999,
       amount: 0,
       children: [],
@@ -163,11 +176,10 @@ export function byCategory(transactions, categories, fixedCosts = [], type = 'ex
     out.set(key, top);
   }
 
-  const finish = (list) =>
-    list
-      .map((g) => ({ ...g, ratio: total ? g.amount / total : 0, children: finish(g.children) }))
-      .sort((a, b) => b.amount - a.amount || a.order - b.order || a.name.localeCompare(b.name, 'ja'));
-  return finish([...out.values()]);
+  const withRatio = (g) => ({ ...g, ratio: total ? g.amount / total : 0 });
+  return [...out.values()]
+    .map((g) => ({ ...withRatio(g), children: g.children.map(withRatio).sort((a, b) => a.order - b.order) }))
+    .sort((a, b) => b.amount - a.amount || a.order - b.order || a.name.localeCompare(b.name, 'ja'));
 }
 
 /**
@@ -253,7 +265,8 @@ export function validateTransactionInput(raw) {
   if (amountText === '') errors.amount = '金額を入力してください';
   else if (!Number.isInteger(amount) || amount <= 0 || amount > 100000000) errors.amount = '1円以上の整数で入力してください';
 
-  if (!raw.categoryId) errors.categoryId = 'カテゴリを選んでください';
+  // 収入と、固定費から入った記録はカテゴリを持たない
+  if (type === 'expense' && !raw.fixedCostId && !raw.categoryId) errors.categoryId = 'カテゴリを選んでください';
 
   const date = String(raw.date ?? '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) errors.date = '日付を入力してください';
@@ -268,9 +281,8 @@ export function validateTransactionInput(raw) {
       type,
       amount,
       date,
-      categoryId: raw.categoryId,
+      categoryId: raw.categoryId || null,
       memo,
-      storeId: raw.storeId || null,
       fixedCostId: raw.fixedCostId || null,
       source: raw.source === 'fixed' ? 'fixed' : 'manual',
       // 予備費から出した支出（ふだんの支出・貯金額とは別に数える）

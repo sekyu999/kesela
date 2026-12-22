@@ -4,6 +4,8 @@
 /** 名前に含まれる言葉 → アイコンと色（colorIndex は css の --swatch-1 … の番号−1）。上から順に見る */
 const LOOKS = [
   ['野菜', 'carrot', 2],
+  ['きのこ', 'mushroom', 8],
+  ['キノコ', 'mushroom', 8], // i18n-ignore
   ['果物', 'apple', 3],
   ['フルーツ', 'apple', 3], // i18n-ignore
   ['豆', 'bean', 7],

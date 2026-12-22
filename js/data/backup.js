@@ -1,5 +1,5 @@
 // バックアップの書き出し・復元・初期化
-import { db, DATA_TABLES, SCHEMA_VERSION, defaultCategoryRows, defaultExpenseCategoryRows } from './db.js';
+import { db, DATA_TABLES, SCHEMA_VERSION, defaultCategoryRows, addDefaultExpenseCategories } from './db.js';
 import { setMeta, getMeta, META } from './metaRepo.js';
 import { buildBackup, backupFileName } from '../domain/backupFormat.js';
 import { nowIso } from '../lib/util.js';
@@ -76,8 +76,7 @@ export async function restoreBackup(backup) {
       await db.table(name).bulkAdd(backup.data[name] ?? []);
     }
     // 家計簿を入れる前のバックアップには家計簿のカテゴリが無いので、初期カテゴリを入れ直す
-    if (!(await db.expenseCategories.count())) await db.expenseCategories.bulkAdd(defaultExpenseCategoryRows());
-    await db.meta.delete(META.selectedStoreId);
+    await addDefaultExpenseCategories();
     await db.meta.delete(META.fixedGeneratedMonth);
     if (backup.settings?.profile) await db.meta.put({ key: META.profile, value: backup.settings.profile });
     // 目標メモ（v1.5 より前のバックアップには無いので、その時は今のメモを残す）
@@ -98,7 +97,7 @@ export async function resetAll() {
     await db.meta.clear();
     if (last) await db.meta.put(last);
     await db.categories.bulkAdd(defaultCategoryRows());
-    await db.expenseCategories.bulkAdd(defaultExpenseCategoryRows());
+    await addDefaultExpenseCategories();
     await db.meta.put({ key: 'schemaVersion', value: SCHEMA_VERSION });
   });
 }

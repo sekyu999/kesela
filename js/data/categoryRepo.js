@@ -2,6 +2,7 @@
 import { db } from './db.js';
 import { newId } from '../lib/util.js';
 import { nameKey } from '../domain/product.js';
+import { categoryLook } from '../domain/categoryLook.js';
 import { ValidationError } from './productRepo.js';
 import { t } from '../lib/i18n.js';
 
@@ -28,7 +29,7 @@ export async function addCategory(rawName) {
   return db.transaction('rw', db.categories, async () => {
     await assertUnique(name);
     const last = await db.categories.orderBy('defaultOrder').last();
-    const cat = { id: newId(), name, defaultOrder: (last?.defaultOrder ?? 0) + 1 };
+    const cat = { id: newId(), name, ...categoryLook({ name }), defaultOrder: (last?.defaultOrder ?? 0) + 1 };
     await db.categories.add(cat);
     return cat;
   });
@@ -56,14 +57,13 @@ export function countProductsInCategory(id) {
 
 /**
  * カテゴリを削除する。商品が使っている間は削除できない。
- * 売り場順からも外し、買い物リストの項目は「未分類」にする。
+ * 買い物リストの項目は「未分類」にする。
  */
 export async function deleteCategory(id) {
-  await db.transaction('rw', db.categories, db.products, db.storeShelfOrders, db.shoppingListItems, async () => {
+  await db.transaction('rw', db.categories, db.products, db.shoppingListItems, async () => {
     const n = await db.products.where('categoryId').equals(id).count();
     if (n) throw new ValidationError({ name: t('このカテゴリの商品が{n}件あるため削除できません', { n }) });
     if ((await db.categories.count()) <= 1) throw new ValidationError({ name: 'カテゴリは最低1つ必要です' });
-    await db.storeShelfOrders.filter((s) => s.categoryId === id).delete();
     await db.shoppingListItems.filter((i) => i.categoryId === id).modify({ categoryId: null });
     await db.categories.delete(id);
   });

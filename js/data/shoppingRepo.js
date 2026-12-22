@@ -3,18 +3,15 @@ import { db } from './db.js';
 import { newId, nowIso } from '../lib/util.js';
 import { planRefresh } from '../domain/shoppingList.js';
 import { nameKey } from '../domain/product.js';
-import { setSuppressed } from './productRepo.js';
 
 /**
  * @typedef {Object} ShoppingListItem
  * @property {string} id
- * @property {string|null} productId   一時項目は null
+ * @property {string|null} productId   商品マスタにない物は null
  * @property {string} name
  * @property {number} quantity
  * @property {string|null} categoryId
- * @property {'master'|'temporary'} type
  * @property {'auto'|'manual'|'health'} source  どこから追加されたか
- * @property {'pending'} status                 購入済みは削除するので常に pending
  * @property {string} createdAt
  * @property {string} updatedAt
  */
@@ -36,9 +33,7 @@ export async function refreshFromStock() {
       toAdd.map((a) => ({
         id: newId(),
         ...a,
-        type: 'master',
         source: 'auto',
-        status: 'pending',
         createdAt: t,
         updatedAt: t,
       }))
@@ -50,7 +45,7 @@ export async function refreshFromStock() {
 
 /**
  * 手動で追加する（健康提案からの追加もこれを使う）。
- * 商品マスタに同じ名前の商品があれば、その商品として追加する（価格記録や購入済み抑制が効くように）。
+ * 商品マスタに同じ名前の商品があれば、その商品として追加する（価格を記録できるように）。
  * 商品マスタには登録しない。
  * @param {{name:string, quantity?:number, categoryId?:string|null, source?:'manual'|'health'}} input
  * @returns {Promise<{status:'added'|'exists', item:ShoppingListItem}>}
@@ -76,9 +71,7 @@ export async function addManualItem(input) {
           name: product.name,
           quantity,
           categoryId: product.categoryId,
-          type: 'master',
           source: input.source ?? 'manual',
-          status: 'pending',
           createdAt: t,
           updatedAt: t,
         }
@@ -88,9 +81,7 @@ export async function addManualItem(input) {
           name,
           quantity,
           categoryId: input.categoryId || null,
-          type: 'temporary',
           source: input.source ?? 'manual',
-          status: 'pending',
           createdAt: t,
           updatedAt: t,
         };
@@ -107,41 +98,24 @@ export async function updateItem(id, changes) {
   // 手動で足した項目から価格を記録した時に、その商品と結びつける
   if ('productId' in changes && changes.productId) {
     next.productId = changes.productId;
-    next.type = 'master';
   }
   await db.shoppingListItems.update(id, next);
 }
 
 /**
- * 購入済みにする。
- * - リストから削除する（一時項目もここで消える）
- * - 在庫数は変えない
- * - v1.10 から自動追加は止めない（不足があれば次の「リストを更新」でまた入る）
- * @returns {Promise<{item:ShoppingListItem, prevSuppressed:boolean}|null>} 取り消し用の情報
+ * 購入済みにする（リストから消す）。在庫数は変えない。不足があれば次の更新でまた入る
+ * @returns {Promise<ShoppingListItem|null>} 消した項目（取り消しは undoPurchased に渡す）
  */
 export async function markPurchased(id) {
-  return db.transaction('rw', db.products, db.shoppingListItems, async () => {
+  return db.transaction('rw', db.shoppingListItems, async () => {
     const item = await db.shoppingListItems.get(id);
     if (!item) return null;
-    let prevSuppressed = false;
-    if (item.productId) {
-      const p = await db.products.get(item.productId);
-      if (p) {
-        prevSuppressed = !!p.autoAddSuppressed;
-      }
-    }
     await db.shoppingListItems.delete(id);
-    return { item, prevSuppressed };
+    return item;
   });
 }
 
 /** 購入済みの取り消し（markPurchased の戻り値を渡す） */
-export async function undoPurchased(undo) {
-  if (!undo) return;
-  await db.transaction('rw', db.products, db.shoppingListItems, async () => {
-    await db.shoppingListItems.put(undo.item);
-    if (undo.item.productId && (await db.products.get(undo.item.productId))) {
-      await setSuppressed(undo.item.productId, undo.prevSuppressed);
-    }
-  });
+export async function undoPurchased(item) {
+  if (item) await db.shoppingListItems.put(item);
 }

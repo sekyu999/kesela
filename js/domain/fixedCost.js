@@ -150,7 +150,6 @@ export function rowsToCreate(fixedCosts, existing, month, createdAt) {
       date: dateInMonth(month, fc.dayOfMonth),
       categoryId: null, // 固定費はカテゴリを持たない（固定費の名前と色でまとめて見せる）
       memo: '',
-      storeId: null,
       fixedCostId: fc.id,
       source: 'fixed',
       createdAt,
@@ -219,7 +218,6 @@ export function validateFixedCostInput(raw, thisMonthValue) {
       type,
       name,
       amount,
-      categoryId: null,
       colorIndex,
       samples,
       everyMonths,

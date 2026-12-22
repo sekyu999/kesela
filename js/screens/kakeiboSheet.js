@@ -8,9 +8,10 @@ import { toast } from '../ui/toast.js';
 import { calcFieldHtml, bindCalcField } from '../ui/calcPad.js';
 import { listExpenseCategories, listExpenseGroups } from '../data/expenseCategoryRepo.js';
 import { getMeta, META } from '../data/metaRepo.js';
-import { normalizeReserve, groupExpenseCategories } from '../domain/kakeibo.js';
+import { normalizeReserve, groupExpenseCategories, expenseCategoryColors, expenseCategoryName } from '../domain/kakeibo.js';
 import { getTransaction, saveTransaction, deleteTransaction, restoreTransaction, recentMemos } from '../data/transactionRepo.js';
 import { PEN_ICON } from '../ui/icons.js';
+import { swatchColor } from '../ui/swatch.js';
 import { ValidationError } from '../data/productRepo.js';
 import { todayLocal, esc } from '../lib/util.js';
 import { t, dateLong, dateShort } from '../lib/i18n.js';
@@ -40,29 +41,23 @@ async function bindReserveCheck(form) {
   box.hidden = !normalizeReserve(await getMeta(META.reserve));
 }
 
-/** カテゴリのチップ（色つき） */
-function chipsHtml(list, selected) {
-  return list
-    .map(
-      (c) => `<button type="button" class="chip-cat" role="radio" data-cat="${c.id}"
-        aria-checked="${String(c.id === selected)}" style="--swatch: var(--swatch-${(c.colorIndex ?? 0) + 1})">
-        <span class="chip-dot" aria-hidden="true"></span>${esc(c.name)}</button>`
-    )
-    .join('');
-}
-
 /**
- * カテゴリのチップを、グループがあればグループごとの行に分けて出す。
- * tail は最後に付けるボタン（カテゴリの編集など）
+ * カテゴリのチップ。グループの順に、行を分けずに続けて並べる（グループは色で見分ける。名前は読み上げだけ）。
+ * tail は最後に続けて置くボタン（カテゴリの編集など）
  */
-function groupedChipsHtml(categories, groups, selected, tail = '') {
-  const sections = groupExpenseCategories(categories, groups).filter((s) => s.items.length || (!s.group && tail));
-  return sections
-    .map(({ group, items }) => {
-      const chips = `<div class="chip-grid">${chipsHtml(items, selected)}${group ? '' : tail}</div>`;
-      return group ? `<div class="chip-group"><span class="chip-group-name">${esc(group.name)}</span>${chips}</div>` : chips;
-    })
-    .join('');
+function chipsHtml(categories, groups, selected, tail = '') {
+  const colors = expenseCategoryColors(categories, groups);
+  return (
+    groupExpenseCategories(categories, groups)
+      .flatMap((s) => s.items)
+      .map((c) => {
+        const { colorIndex, shade } = colors.get(c.id);
+        return `<button type="button" class="chip-cat" role="radio" data-cat="${c.id}" aria-label="${esc(expenseCategoryName(c, groups))}"
+          aria-checked="${String(c.id === selected)}" style="--swatch: ${swatchColor(colorIndex, shade)}">
+          <span class="chip-dot" aria-hidden="true"></span>${esc(c.name)}</button>`;
+      })
+      .join('') + tail
+  );
 }
 
 // ===================== かんたん入力（常に表示） =====================
@@ -76,7 +71,7 @@ export function quickFormHtml() {
   return `
     <form novalidate class="quick-form">
       ${calcFieldHtml({ name: 'amount', value: '', compact: true })}
-      <div class="chip-groups" role="radiogroup" aria-label="${t('カテゴリ')}" data-cats></div>
+      <div class="chip-grid" role="radiogroup" aria-label="${t('カテゴリ')}" data-cats></div>
       <p class="field-error" data-error-for="categoryId"></p>
       <input type="hidden" name="categoryId" value="">
       <div class="row quick-row">
@@ -112,8 +107,8 @@ export function bindQuickForm(root, categories, groups) {
   bindReserveCheck(form).catch((e) => console.error(e));
   dateInput.value = todayLocal();
   // 並べ替えはしない（設定で並べた順のまま出す）。最後にカテゴリを直すボタンを置く
-  catsEl.innerHTML = groupedChipsHtml(
-    categories.filter((c) => c.type === 'expense'),
+  catsEl.innerHTML = chipsHtml(
+    categories,
     groups,
     '',
     `<button type="button" class="chip-cat chip-edit" data-cat-edit-all aria-label="${esc(t('カテゴリを編集'))}">${PEN_ICON}</button>`
@@ -190,11 +185,11 @@ export async function openTransactionSheet(id = null, defaults = {}) {
         <input type="hidden" name="type" value="${esc(v.type)}">
         ${calcFieldHtml({ name: 'amount', label: t('金額'), value: v.amount === '' ? '' : String(v.amount) })}
         ${
-          v.type === 'income'
+          v.type === 'income' || fixed // 固定費から入った記録は、カテゴリを持たない
             ? ''
             : `<div class="field">
           <label id="cat-label">${t('カテゴリ')}</label>
-          <div class="chip-groups" role="radiogroup" aria-labelledby="cat-label" data-cats></div>
+          <div class="chip-grid" role="radiogroup" aria-labelledby="cat-label" data-cats></div>
           <input type="hidden" name="categoryId" value="${esc(v.categoryId ?? '')}">
           <p class="field-error" data-error-for="categoryId"></p>
         </div>`
@@ -239,7 +234,7 @@ export async function openTransactionSheet(id = null, defaults = {}) {
   bindReserveCheck(form).catch((e) => console.error(e));
 
   // 並べ替えはしない（設定で並べた順のまま出す）
-  if (catsEl) catsEl.innerHTML = groupedChipsHtml(categories.filter((c) => c.type === typeInput.value), groups, catInput?.value ?? '');
+  if (catsEl) catsEl.innerHTML = chipsHtml(categories, groups, catInput?.value ?? '');
 
   form.addEventListener('click', (e) => {
     const cat = e.target.closest('[data-cat]');
@@ -261,6 +256,7 @@ export async function openTransactionSheet(id = null, defaults = {}) {
         categoryId: catInput?.value ?? row?.categoryId ?? null,
         date: dateInput.value,
         memo: form.elements.namedItem('memo').value,
+        fixedCostId: row?.fixedCostId,
         reserve: reserveInput?.checked,
       });
     } catch (err) {

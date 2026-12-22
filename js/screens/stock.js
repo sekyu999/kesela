@@ -4,7 +4,7 @@
 import { watch } from '../ui/live.js';
 import { toast } from '../ui/toast.js';
 import { listCategories } from '../data/categoryRepo.js';
-import { listProducts, changeStock, clearAllSuppression, saveProductOrder } from '../data/productRepo.js';
+import { listProducts, changeStock, saveProductOrder } from '../data/productRepo.js';
 import { makeSortable, dragHandle } from '../ui/sortable.js';
 import { bindCatNav } from '../ui/catNav.js';
 import { groupByCategory } from '../domain/shelf.js';
@@ -92,9 +92,8 @@ export function mount(el, { onListUpdated }) {
   };
 }
 
-/** 見直し完了：購入済みの印をすべて外し、リストを更新する */
+/** 足りない物を買い物リストに入れる */
 async function reviewDone() {
-  await clearAllSuppression();
   const r = await refreshFromStock();
   toast(r.added || r.updated ? t('リストを更新しました（追加 {n}品目）', { n: r.added }) : t('足りない物はありません'));
 }

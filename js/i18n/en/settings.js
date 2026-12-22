@@ -362,4 +362,6 @@ export default {
   '家計の記録': 'Records',
   '家計のグループ': 'Category groups',
   '家計のカテゴリ': 'Budget categories',
+  // ---- v1.24 ----
+  お酒: 'Alcohol',
 };

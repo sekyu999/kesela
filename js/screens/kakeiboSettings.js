@@ -18,12 +18,13 @@ import {
 } from '../data/expenseCategoryRepo.js';
 import { listFixedCosts, getFixedCost, saveFixedCost, deleteFixedCost, countGeneratedRows, applyToMonth } from '../data/fixedCostRepo.js';
 import { getMeta, setMeta, META } from '../data/metaRepo.js';
-import { validateYenOrEmpty, rawSavingsGoal, withSavingsGoal, validateReserveInput, normalizeReserve, monthlyReserve, groupExpenseCategories, PALETTE_SIZE } from '../domain/kakeibo.js';
+import { validateYenOrEmpty, rawSavingsGoal, withSavingsGoal, validateReserveInput, normalizeReserve, monthlyReserve, groupExpenseCategories, expenseCategoryColors, PALETTE_SIZE } from '../domain/kakeibo.js';
 import { averageAmount, SAMPLE_MONTHS, CYCLES, cycleOf, cycleLabel, spreadOf, spreadLabel, monthlyAmount } from '../domain/fixedCost.js';
 import { thisMonth } from '../domain/plans.js';
 import { ValidationError } from '../data/productRepo.js';
 import { makeSortable, dragHandle } from '../ui/sortable.js';
 import { makeMovable } from '../ui/moveDrag.js';
+import { swatchColor } from '../ui/swatch.js';
 import { colorPickerHtml, bindColorPicker } from '../ui/storeBadge.js';
 import { yearOptions, monthOptions } from '../ui/monthPick.js';
 import { esc } from '../lib/util.js';
@@ -207,23 +208,23 @@ export function openCategoryList() {
     },
   });
 
-  const rowHtml = (c) => `<li data-id="${c.id}">
+  const rowHtml = (c, { colorIndex, shade }) => `<li data-id="${c.id}">
     ${dragHandle(esc(c.name))}
     <button type="button" class="row-button" data-edit-cat="${c.id}">
-      <span class="kb-dot" style="background:var(--swatch-${(c.colorIndex ?? 0) + 1})"></span>
+      <span class="kb-dot" style="background:${swatchColor(colorIndex, shade)}"></span>
       <span class="grow">${esc(c.name)}</span><span class="note">›</span>
     </button>
   </li>`;
 
   stop = watch(
     () => Promise.all([listExpenseCategories(), listExpenseGroups()]),
-    ([all, groups]) => {
-      const categories = all.filter((c) => c.type === 'expense');
+    ([categories, groups]) => {
+      const colors = expenseCategoryColors(categories, groups);
       state = { categories, groups };
       root.innerHTML = groupExpenseCategories(categories, groups)
         // 「グループなし」は、グループがない時は見出しを出さず、中が空の時も移動先として残す
         .map(({ group, items }) => {
-          const list = `<ul class="list compact-list cat-list">${items.map(rowHtml).join('')}</ul>`;
+          const list = `<ul class="list compact-list cat-list">${items.map((c) => rowHtml(c, colors.get(c.id))).join('')}</ul>`;
           if (!group) {
             return `<section class="cat-group" data-drop="">
               ${groups.length ? `<h3 class="cat-group-head"><span class="grow note">${t('グループなし')}</span></h3>` : ''}${list}</section>`;
@@ -490,8 +491,8 @@ export async function openFixedCostSheet(id, month, onSaved) {
   return sheet;
 }
 
-/** 名前と色を入れるフォーム（カテゴリ・グループ共通）。extra は間に入れる欄 */
-function nameColorForm({ name, colorIndex, canDelete, extra = '', note = '' }) {
+/** 名前を入れるフォーム（カテゴリ・グループ共通）。グループは colorIndex を渡して色も選ぶ。extra は間に入れる欄 */
+function nameForm({ name, colorIndex = null, canDelete, extra = '', note = '' }) {
   return `
     <form novalidate>
       <div class="field">
@@ -500,11 +501,15 @@ function nameColorForm({ name, colorIndex, canDelete, extra = '', note = '' }) {
         <p class="field-error" data-error-for="name"></p>
       </div>
       ${extra}
-      <div class="field">
-        <span class="label">${t('色')}</span>
-        <input type="hidden" name="colorIndex" value="${colorIndex}">
-        ${colorPickerHtml(colorIndex, PALETTE_SIZE)}
-      </div>
+      ${
+        colorIndex === null
+          ? ''
+          : `<div class="field">
+              <span class="label">${t('色')}</span>
+              <input type="hidden" name="colorIndex" value="${colorIndex}">
+              ${colorPickerHtml(colorIndex, PALETTE_SIZE)}
+            </div>`
+      }
       ${note}
       <div class="form-actions">
         <button type="submit" class="btn btn-primary btn-block">${t('保存')}</button>
@@ -514,10 +519,10 @@ function nameColorForm({ name, colorIndex, canDelete, extra = '', note = '' }) {
 }
 
 /** 保存・削除のボタンを動くようにする（終わったらシートを閉じる） */
-function bindNameColorForm(sheet, { name, onSave, onDelete, confirmText }) {
+function bindNameForm(sheet, { name, onSave, onDelete, confirmText }) {
   const form = sheet.el.querySelector('form');
   bindErrorClear(form);
-  bindColorPicker(form);
+  if (form.elements.namedItem('colorIndex')) bindColorPicker(form);
   if (!name) form.elements.namedItem('name').focus();
   const run = async (work, message) => {
     try {
@@ -539,7 +544,7 @@ function bindNameColorForm(sheet, { name, onSave, onDelete, confirmText }) {
   return form;
 }
 
-/** カテゴリの追加・編集（名前・グループ・色） */
+/** カテゴリの追加・編集（名前・グループ。色はグループの色と並び順で決まる） */
 async function openCategorySheet(cat, groups, groupId = null) {
   const used = cat ? await countTransactionsInCategory(cat.id) : 0;
   const selected = cat ? (groups.some((g) => g.id === cat.groupId) ? cat.groupId : '') : (groupId ?? '');
@@ -547,10 +552,8 @@ async function openCategorySheet(cat, groups, groupId = null) {
     `<label class="chip-radio"><input type="radio" name="groupId" value="${id}" ${id === selected ? 'checked' : ''}><span>${esc(label)}</span></label>`;
   const sheet = openSheet({
     title: t(cat ? 'カテゴリを編集' : 'カテゴリを追加'),
-    body: nameColorForm({
+    body: nameForm({
       name: cat?.name ?? '',
-      // 新しいカテゴリは、入れるグループと同じ色から始める
-      colorIndex: cat?.colorIndex ?? groups.find((g) => g.id === groupId)?.colorIndex ?? 0,
       canDelete: !!cat,
       extra: groups.length
         ? `<div class="field"><span class="label">${t('グループ')}</span>
@@ -559,7 +562,7 @@ async function openCategorySheet(cat, groups, groupId = null) {
       note: used ? `<p class="note" style="margin-top:14px">${t('記録 {n}件', { n: used })}</p>` : '',
     }),
   });
-  bindNameColorForm(sheet, {
+  bindNameForm(sheet, {
     name: cat?.name,
     onSave: (v) => (cat ? updateExpenseCategory(cat.id, v) : addExpenseCategory(v)),
     onDelete: () => deleteExpenseCategory(cat.id),
@@ -571,9 +574,9 @@ async function openCategorySheet(cat, groups, groupId = null) {
 function openGroupSheet(group) {
   const sheet = openSheet({
     title: t(group ? 'グループを編集' : 'グループを追加'),
-    body: nameColorForm({ name: group?.name ?? '', colorIndex: group?.colorIndex ?? 0, canDelete: !!group }),
+    body: nameForm({ name: group?.name ?? '', colorIndex: group?.colorIndex ?? 0, canDelete: !!group }),
   });
-  bindNameColorForm(sheet, {
+  bindNameForm(sheet, {
     name: group?.name,
     onSave: (v) => saveExpenseGroup(group?.id ?? null, v),
     onDelete: () => deleteExpenseGroup(group.id),

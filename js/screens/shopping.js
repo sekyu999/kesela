@@ -175,18 +175,18 @@ async function buy(id) {
   row?.classList.add('done');
   // チェックが付いたのが見えるよう少し待ってから消す
   await new Promise((r) => setTimeout(r, 180));
-  const undo = await markPurchased(id);
-  if (!undo) return;
+  const item = await markPurchased(id);
+  if (!item) return;
   const actions = [];
-  if (undo.item.productId) {
+  if (item.productId) {
     actions.push({
       label: t('価格を記録'),
       onClick: () =>
-        openPriceSheet({ productId: undo.item.productId }),
+        openPriceSheet({ productId: item.productId }),
     });
   }
-  actions.push({ label: t('元に戻す'), onClick: () => undoPurchased(undo) });
-  toast(t('「{name}」購入済み', { name: undo.item.name }), { actions });
+  actions.push({ label: t('元に戻す'), onClick: () => undoPurchased(item) });
+  toast(t('「{name}」購入済み', { name: item.name }), { actions });
 }
 
 /**

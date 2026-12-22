@@ -82,16 +82,16 @@ test('記録がなければ none', () => {
 
 test('価格入力の検証', () => {
   const ok = validatePriceInput(
-    { productId: 'p', storeId: 's', price: '1,280', quantity: '2', purchasedAt: '2026-10-30', packageContent: '1', packageContentUnit: 'kg' },
+    { productId: 'p', storeId: 's', price: '1,280', purchasedAt: '2026-10-30', packageContent: '1', packageContentUnit: 'kg' },
     '2026-10-30'
   );
   assert.equal(ok.ok, true);
   assert.equal(ok.value.price, 1280);
   assert.equal(ok.value.packageContent, 1000);
   // 0円でも記録できる（もらい物・サービス品など）
-  assert.equal(validatePriceInput({ productId: 'p', storeId: 's', price: '0', quantity: 1, purchasedAt: '2026-10-30' }, '2026-10-30').ok, true);
-  const ng = validatePriceInput({ productId: '', storeId: '', price: '-1', quantity: '0', purchasedAt: '2026-12-01' }, '2026-10-30');
-  assert.deepEqual(Object.keys(ng.errors).sort(), ['price', 'productId', 'purchasedAt', 'quantity', 'storeId']);
+  assert.equal(validatePriceInput({ productId: 'p', storeId: 's', price: '0', purchasedAt: '2026-10-30' }, '2026-10-30').ok, true);
+  const ng = validatePriceInput({ productId: '', storeId: '', price: '-1', purchasedAt: '2026-12-01' }, '2026-10-30');
+  assert.deepEqual(Object.keys(ng.errors).sort(), ['price', 'productId', 'purchasedAt', 'storeId']);
 });
 
 test('経過日数と金額表示', () => {

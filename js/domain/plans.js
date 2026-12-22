@@ -14,7 +14,6 @@ export const PLAN_KINDS = [
  * @property {string|null} month YYYY-MM（未定は null）
  * @property {string} memo
  * @property {string} [url]   参考の URL（任意。http/https のみ）
- * @property {boolean} done      買った・やった
  * @property {number} [sortOrder] 月の中の並び順（ドラッグで決めた順。v1.21 までの予定にはない）
  * @property {string} createdAt
  * @property {string} updatedAt
@@ -45,7 +44,7 @@ export function validatePlanInput(raw) {
   if (url && (!/^https?:\/\/[^\s]+$/i.test(url) || url.length > 2000)) errors.url = 'http:// か https:// で始まる URL を入力してください';
 
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, value: { kind, title, price, month, memo, url, done: !!raw.done } };
+  return { ok: true, value: { kind, title, price, month, memo, url } };
 }
 
 /** YYYY-MM に n か月足す */
@@ -74,7 +73,7 @@ export function monthLabel(ym, base) {
  * @param {string} start 最初の月 YYYY-MM
  * @param {number} count 何か月分
  * @param {number} foodPerMonth 毎月の食費の目安（円）。不明なら 0
- * @returns {Array<{month:string, buy:number, do:number, plans:number, food:number, total:number, done:number}>}
+ * @returns {Array<{month:string, buy:number, do:number, plans:number, food:number, total:number}>}
  */
 export function monthlyTotals(plans, start, count, foodPerMonth = 0) {
   const rows = [];
@@ -91,7 +90,6 @@ export function monthlyTotals(plans, start, count, foodPerMonth = 0) {
       plans: buy + doing,
       food: Math.round(foodPerMonth),
       total: buy + doing + Math.round(foodPerMonth),
-      done: sum(inMonth.filter((p) => p.done)),
     });
   }
   return rows;
@@ -102,7 +100,7 @@ export function monthlyTotals(plans, start, count, foodPerMonth = 0) {
  * v1.21 までの予定（sortOrder なし）は、それまでどおり金額の大きい順で先に置く
  */
 export function byPlanOrder(a, b) {
-  return Number(a.done) - Number(b.done) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || b.price - a.price;
+  return (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || b.price - a.price;
 }
 
 /**
