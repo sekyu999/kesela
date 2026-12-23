@@ -11,7 +11,7 @@
 import { addMonths } from './plans.js';
 
 /** 円グラフ・店舗の色に使うパレットの数（css の --swatch-1 … に対応） */
-export const PALETTE_SIZE = 10;
+export const PALETTE_SIZE = 24;
 
 /** 初期の家計のカテゴリ（グループの名前・色と、中のカテゴリ。どちらも並び順どおり。v1.24） */
 export const DEFAULT_EXPENSE_GROUPS = [
@@ -21,35 +21,34 @@ export const DEFAULT_EXPENSE_GROUPS = [
   { name: '美容', categories: ['服', 'サロン', 'コスメ'] }, // i18n-ignore
 ];
 
-/** グループに入っていないカテゴリの色（パレットの最後の灰色がかった紺） */
-const NO_GROUP_COLOR = PALETTE_SIZE - 1;
-/** 濃淡の幅（％）。いちばん上はこれだけ白を、いちばん下はこれだけ黒を混ぜる */
-const LIGHTEST = -50;
-const DARKEST = 28;
-
+/** グループの色に使う数（パレットの最初の9色を、上から順番に割り当てる） */
+const GROUP_COLORS = 9;
+/** 色が決まらない時の色（灰色がかった紺） */
+const FALLBACK_COLOR = 9;
+/** 色を選んでいないカテゴリに割り当てる順番（グループの色と重ならない色から。隣どうしが似ないように） */
+const CATEGORY_COLORS = [11, 19, 14, 10, 16, 20, 12, 21, 23, 18, 17, 13, 15, 22, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 /**
- * グループの色。上から順番に、パレットの色を割り当てる（最後の色はグループなし用なので使わない）
+ * グループの色。上から順番に、パレットの色を割り当てる
  * @returns {Map<string, number>} グループID → colorIndex
  */
 export function expenseGroupColors(expenseGroups = []) {
   const sorted = [...expenseGroups].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
-  return new Map(sorted.map((g, i) => [g.id, i % NO_GROUP_COLOR]));
+  return new Map(sorted.map((g, i) => [g.id, i % GROUP_COLORS]));
 }
 
-/**
- * カテゴリの色。グループの色をもとに、並び順が下になるほど濃くする
- * @returns {Map<string, {colorIndex:number, shade:number}>} カテゴリID → 色（js/ui/swatch.js の swatchColor に渡す）
- */
-export function expenseCategoryColors(categories, expenseGroups = []) {
-  const colors = new Map();
-  const groupColors = expenseGroupColors(expenseGroups);
-  for (const { group, items } of groupExpenseCategories(categories, expenseGroups)) {
-    items.forEach((c, i) => {
-      const shade = items.length > 1 ? Math.round(LIGHTEST + ((DARKEST - LIGHTEST) * i) / (items.length - 1)) : 0;
-      colors.set(c.id, { colorIndex: group ? groupColors.get(group.id) : NO_GROUP_COLOR, shade });
-    });
+/** まだ使っていない色（全部使っていたら、使っている数が少ない色） */
+export function nextCategoryColor(categories) {
+  const used = new Map(CATEGORY_COLORS.map((i) => [i, 0]));
+  for (const c of categories) if (used.has(c.colorIndex)) used.set(c.colorIndex, used.get(c.colorIndex) + 1);
+  return CATEGORY_COLORS.reduce((best, i) => (used.get(i) < used.get(best) ? i : best));
+}
+
+/** 色のないカテゴリに、画面の並び順で色を入れる（渡された行を書き換える。同じデータなら結果はいつも同じ） */
+export function fillCategoryColors(categories, expenseGroups = []) {
+  const sorted = [...categories].sort((a, b) => (a.defaultOrder ?? 0) - (b.defaultOrder ?? 0));
+  for (const { items } of groupExpenseCategories(sorted, expenseGroups)) {
+    for (const c of items) c.colorIndex ??= nextCategoryColor(categories);
   }
-  return colors;
 }
 
 /** YYYY-MM の最初の日と最後の日 */
@@ -130,16 +129,15 @@ export function summarize(transactions, { savingsGoal = 0 } = {}) {
  * 円グラフ・一覧用のまとまり（多い順）。ratio はその種類の合計に対する割合。
  * 固定費から入った記録は、カテゴリではなく**固定費そのもの**（名前と色）でまとめる。
  * グループに入っているカテゴリは、グループで1つにまとめ、中のカテゴリを children に入れる
- * （children は並び順どおり＝色の薄い順）。
+ * （children は並び順どおり）。
  * @returns {Array<{key:string, categoryId:string|null, fixedCostId:string|null, groupId:string|null,
- *                  name:string, colorIndex:number, shade:number, amount:number, ratio:number, children:Array}>}
+ *                  name:string, colorIndex:number, amount:number, ratio:number, children:Array}>}
  */
 export function byCategory(transactions, categories, fixedCosts = [], type = 'expense', expenseGroups = []) {
   const rows = transactions.filter((t) => t.type === type);
   const total = sumAmount(rows);
   const catById = new Map(categories.map((c) => [c.id, c]));
   const fxById = new Map(fixedCosts.map((f) => [f.id, f]));
-  const colors = expenseCategoryColors(categories, expenseGroups);
   const groupColors = expenseGroupColors(expenseGroups);
   const groups = new Map();
 
@@ -152,7 +150,7 @@ export function byCategory(transactions, categories, fixedCosts = [], type = 'ex
       categoryId: fx ? null : (t.categoryId ?? null),
       fixedCostId: fx?.id ?? null,
       name: fx ? fx.name : (c?.name ?? '未分類'),
-      ...(fx ? { colorIndex: fx.colorIndex ?? 0, shade: 0 } : (colors.get(t.categoryId) ?? { colorIndex: NO_GROUP_COLOR, shade: 0 })),
+      colorIndex: fx ? (fx.colorIndex ?? 0) : (c?.colorIndex ?? FALLBACK_COLOR),
       order: fx ? 10000 : (c?.defaultOrder ?? 9999),
       amount: 0,
     };
@@ -177,7 +175,6 @@ export function byCategory(transactions, categories, fixedCosts = [], type = 'ex
       groupId: g.id,
       name: g.name,
       colorIndex: groupColors.get(g.id),
-      shade: 0,
       order: g.sortOrder ?? 9999,
       amount: 0,
       children: [],

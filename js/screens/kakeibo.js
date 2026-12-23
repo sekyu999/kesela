@@ -11,7 +11,7 @@ import { listByMonth, listBetween, listReserveRows } from '../data/transactionRe
 import { listExpenseCategories, listExpenseGroups } from '../data/expenseCategoryRepo.js';
 import { listFixedCosts, generateFixedRows } from '../data/fixedCostRepo.js';
 import { getMeta, META } from '../data/metaRepo.js';
-import { summarize, byCategory, monthOf, resolveSavingsGoal, reserveState, lastMonths, monthlyTotals, expenseCategoryName, expenseCategoryColors } from '../domain/kakeibo.js';
+import { summarize, byCategory, monthOf, resolveSavingsGoal, reserveState, lastMonths, monthlyTotals, expenseCategoryName } from '../domain/kakeibo.js';
 import { fixedGroup, donutSegments, segmentPath, segmentLabel, DONUT, FIXED_KEY } from '../domain/donut.js';
 import { thisMonth, addMonths } from '../domain/plans.js';
 import { weekDays, weekStart } from '../ui/weekStart.js';
@@ -19,7 +19,7 @@ import * as budget from './budget.js';
 import { openTransactionSheet, quickFormHtml, bindQuickForm } from './kakeiboSheet.js';
 import { openSavingsGoalSheet, openCategoryList, openFixedCostList, openReserveSheet } from './kakeiboSettings.js';
 import { PEN_ICON } from '../ui/icons.js';
-import { swatchColor } from '../ui/swatch.js';
+import { swatchColor, swatchInk } from '../ui/swatch.js';
 import { todayLocal, esc } from '../lib/util.js';
 import { t, money, monthText, dateShort } from '../lib/i18n.js';
 
@@ -295,25 +295,37 @@ function reserveHtml(rs, sourceOf) {
 function sourceFinder({ categories, groups, fixedCosts }) {
   const catById = new Map(categories.map((c) => [c.id, c]));
   const fxById = new Map(fixedCosts.map((f) => [f.id, f]));
-  const colors = expenseCategoryColors(categories, groups);
   return (r) => {
     const fx = fxById.get(r.fixedCostId);
     if (fx) return { name: fx.name, color: swatchColor(fx.colorIndex) };
     const cat = catById.get(r.categoryId);
     if (!cat) return { name: t('未分類'), color: 'var(--text-sub)' };
-    const { colorIndex, shade } = colors.get(cat.id);
-    return { name: expenseCategoryName(cat, groups), color: swatchColor(colorIndex, shade) };
+    return { name: expenseCategoryName(cat, groups), color: swatchColor(cat.colorIndex) };
   };
 }
 
-const rowColor = (row) => (row.key === FIXED_KEY ? 'var(--kb-fixed)' : swatchColor(row.colorIndex, row.shade));
+const rowColor = (row) => (row.key === FIXED_KEY ? 'var(--kb-fixed)' : swatchColor(row.colorIndex));
+const isFixed = (row) => row.key === FIXED_KEY || !!row.fixedCostId;
 
-/** 円グラフ。内側の輪がグループ（固定費も1つ）、外側がその中の項目。文字は、中に収まる所だけに出す */
+/** 凡例の丸。固定費は同じ色のまま斜線を重ねて見分ける */
+function dotStyle(row) {
+  const c = rowColor(row);
+  return isFixed(row)
+    ? `background:${c};background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.62) 0 1.6px,transparent 1.6px 4px)`
+    : `background:${c}`;
+}
+
+/** 円グラフ。内側の輪がグループ（固定費も1つ）、外側がその中の項目。固定費は斜線を重ねる。文字は、中に収まる所だけに出す */
 function donutSvg(segments, label) {
   const { size, hole, outer } = DONUT;
   const half = size / 2;
   const paths = segments
-    .map((s) => `<path d="${segmentPath(s)}" style="fill:${rowColor(s)}" data-slice="${esc(s.key)}"></path>`)
+    .map((s) => {
+      const d = segmentPath(s);
+      return `<path d="${d}" style="fill:${rowColor(s)}" data-slice="${esc(s.key)}"></path>${
+        isFixed(s) ? `<path class="kb-stripe" d="${d}" fill="url(#kb-fx-stripe)"></path>` : ''
+      }`;
+    })
     .join('');
   const labels = segments
     .map((s) => {
@@ -321,14 +333,19 @@ function donutSvg(segments, label) {
       if (!l) return '';
       const line = l.size * 1.2;
       const top = l.y - ((l.lines.length - 1) * line) / 2;
-      // 白を混ぜた薄い色の上は、濃い文字にする
-      return `<text class="${s.isGroup ? 'is-group' : ''} ${s.shade < -12 ? 'on-light' : ''}" font-size="${l.size}">${l.lines
+      // 斜線の上の文字は、その区切りの色で縁取って読めるようにする
+      const ink = s.key === FIXED_KEY ? '#fff' : swatchInk(s.colorIndex);
+      return `<text class="${isFixed(s) ? 'is-fixed' : ''}" style="fill:${ink};stroke:${rowColor(s)}" font-size="${l.size}">${l.lines
         .map((text, i) => `<tspan x="${l.x}" y="${(top + i * line).toFixed(2)}">${esc(text)}</tspan>`)
         .join('')}</text>`;
     })
     .join('');
   const empty = `<circle r="${(hole + outer) / 2}" fill="none" stroke="var(--border)" stroke-width="${outer - hole}"></circle>`;
-  return `<svg class="kb-donut" viewBox="${-half} ${-half} ${size} ${size}" role="img" aria-label="${esc(label)}">${
+  return `<svg class="kb-donut" viewBox="${-half} ${-half} ${size} ${size}" role="img" aria-label="${esc(label)}"><defs>
+      <pattern id="kb-fx-stripe" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="2.6" height="7" fill="#fff" fill-opacity="0.5"></rect>
+      </pattern>
+    </defs>${
     segments.length ? paths + labels : empty
   }</svg>`;
 }
@@ -343,7 +360,7 @@ function donutHtml(allCats, fixed, s) {
   // グループは、その下に中のカテゴリを字下げして並べる
   const item = (c) => `<li>
     <button type="button" class="kb-legend-row" data-slice="${esc(c.key)}">
-      <span class="kb-dot ${c.children.length ? 'is-group' : ''}" style="background:${rowColor(c)}"></span>
+      <span class="kb-dot ${c.children.length ? 'is-group' : ''}" style="${dotStyle(c)}"></span>
       <span class="grow">
         <span class="kb-legend-name">${esc(c.name)}</span>
         <span class="kb-legend-sub">${Math.round(c.ratio * 100)}% ${money(c.amount)}</span>

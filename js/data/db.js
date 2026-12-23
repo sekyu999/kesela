@@ -3,7 +3,7 @@ import Dexie from '../../vendor/dexie.mjs';
 import { newId, todayLocal } from '../lib/util.js';
 import { CURRENT_SCHEMA_VERSION } from '../domain/backupFormat.js';
 import { DEFAULT_CATEGORIES, splitCategories, mergeCategories, reorganizeCategories } from '../domain/categories.js';
-import { DEFAULT_EXPENSE_GROUPS, PALETTE_SIZE } from '../domain/kakeibo.js';
+import { DEFAULT_EXPENSE_GROUPS, PALETTE_SIZE, fillCategoryColors } from '../domain/kakeibo.js';
 import { categoryLook } from '../domain/categoryLook.js';
 import { syncEnabled, CLOUD_DB_URL } from './syncConfig.js';
 
@@ -169,6 +169,9 @@ db.version(10).stores({});
 // 版11：形は変えない。家計のグループの色（colorIndex）をなくした（消すのは同じく tidyRepo.js）
 db.version(11).stores({});
 
+// 版12：形は変えない。家計のカテゴリに色（colorIndex）を戻した（入れるのは同じく tidyRepo.js）
+db.version(12).stores({});
+
 /** 並び順のない商品に、カテゴリごと名前順の sortOrder を付ける */
 export function withSortOrder(products) {
   const sorted = [...products].sort((a, b) => a.name.localeCompare(b.name, 'ja'));
@@ -189,6 +192,7 @@ function defaultExpenseRows() {
     groups.push(group);
     g.categories.forEach((name) => categories.push({ id: newId(), name, groupId: group.id, defaultOrder: categories.length + 1 }));
   });
+  fillCategoryColors(categories, groups);
   return { groups, categories };
 }
 

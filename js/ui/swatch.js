@@ -1,9 +1,12 @@
-// 色番号と濃さから CSS の色を作る
-/**
- * @param {number} colorIndex css の --swatch-1 … の番号−1
- * @param {number} [shade] 濃さ。0 は元の色、マイナスは白、プラスは黒を混ぜる割合（％）
- */
-export function swatchColor(colorIndex, shade = 0) {
-  const base = `var(--swatch-${(colorIndex ?? 0) + 1})`;
-  return shade ? `color-mix(in srgb, ${base} ${100 - Math.abs(shade)}%, ${shade < 0 ? '#fff' : '#000'})` : base;
-}
+// 色番号（colorIndex。css の --swatch-1 … の番号−1）から、CSS の色を作る
+
+/** 色を選ぶ欄に並べる順番（似た色が隣になるように。番号は保存に使うので変えない） */
+export const PALETTE_ORDER = [17, 3, 14, 8, 23, 1, 11, 12, 7, 19, 2, 13, 5, 21, 10, 18, 0, 9, 22, 15, 4, 20, 16, 6];
+
+export const swatchColor = (colorIndex) => `var(--swatch-${(colorIndex ?? 0) + 1})`;
+
+/** その色の上に置く文字の色（明るい色の上は濃い文字、ほかは白） */
+export const swatchInk = (colorIndex) => `var(--on-swatch-${(colorIndex ?? 0) + 1}, #fff)`;
+
+/** style 属性に入れる：--swatch（色）と --on-swatch（その上の文字の色） */
+export const swatchVars = (colorIndex) => `--swatch: ${swatchColor(colorIndex)}; --on-swatch: ${swatchInk(colorIndex)}`;

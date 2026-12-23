@@ -5,14 +5,13 @@
 // 使い方：フォームの HTML に iconPickerHtml({ name, items, selected }) を入れ、bindIconPickers(form) を呼ぶ
 import { CATEGORY_ICONS } from './categoryIcons.js';
 import { storeInitial } from './storeBadge.js';
+import { swatchVars } from './swatch.js';
 import { categoryLook } from '../domain/categoryLook.js';
 import { esc } from '../lib/util.js';
 import { t } from '../lib/i18n.js';
 
 /** これより多いと2段にする（1段でほぼ見渡せる数） */
 const ONE_ROW_MAX = 6;
-
-const swatch = (i) => `--swatch: var(--swatch-${(i ?? 0) + 1})`;
 
 export function iconSvg(key) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${(CATEGORY_ICONS[key] ?? CATEGORY_ICONS.tag).body}</svg>`;
@@ -21,12 +20,12 @@ export function iconSvg(key) {
 /** カテゴリの丸いアイコン */
 export function categoryMark(category) {
   const look = categoryLook(category);
-  return `<span class="mark" style="${swatch(look.colorIndex)}">${iconSvg(look.icon)}</span>`;
+  return `<span class="mark" style="${swatchVars(look.colorIndex)}">${iconSvg(look.icon)}</span>`;
 }
 
 /** お店の丸いアイコン（頭文字） */
 export function storeMark(store) {
-  return `<span class="mark is-solid" style="${swatch(store.colorIndex)}" aria-hidden="true">${esc(storeInitial(store.name))}</span>`;
+  return `<span class="mark is-solid" style="${swatchVars(store.colorIndex)}" aria-hidden="true">${esc(storeInitial(store.name))}</span>`;
 }
 
 /** 一覧の見出し（アイコン＋カテゴリ名）。group は groupByCategory() の1件 */

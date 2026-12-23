@@ -30,7 +30,7 @@ import { iconPickerHtml, bindIconPickers, categoryMark, iconSvg } from '../ui/ic
 import { CATEGORY_ICONS } from '../ui/categoryIcons.js';
 import { colorPickerHtml, bindColorPicker } from '../ui/storeBadge.js';
 import { categoryLook } from '../domain/categoryLook.js';
-import { PALETTE_SIZE } from '../domain/kakeibo.js';
+import { swatchColor, swatchInk, swatchVars } from '../ui/swatch.js';
 import { START_OPTIONS, startScreen, setStartScreen } from '../ui/startScreen.js';
 import { WEEK_OPTIONS, weekStart, setWeekStart } from '../ui/weekStart.js';
 import { APP_ICONS, appIcon, setAppIcon } from '../ui/appIcon.js';
@@ -422,9 +422,9 @@ async function openCategoryEdit(cat) {
         <div class="field">
           <span class="label">${t('色')}</span>
           <input type="hidden" name="colorIndex" value="${look.colorIndex}">
-          ${colorPickerHtml(look.colorIndex, PALETTE_SIZE)}
+          ${colorPickerHtml(look.colorIndex)}
         </div>
-        <div class="field" data-icon-field style="--swatch: var(--swatch-${look.colorIndex + 1})">
+        <div class="field" data-icon-field style="${swatchVars(look.colorIndex)}">
           <span class="label">${t('アイコン')}</span>
           ${iconPickerHtml({
             name: 'icon',
@@ -443,7 +443,11 @@ async function openCategoryEdit(cat) {
   const form = sheet.el.querySelector('form');
   bindErrorClear(form);
   bindIconPickers(form);
-  bindColorPicker(form, (i) => form.querySelector('[data-icon-field]').style.setProperty('--swatch', `var(--swatch-${i + 1})`));
+  bindColorPicker(form, (i) => {
+    const { style } = form.querySelector('[data-icon-field]');
+    style.setProperty('--swatch', swatchColor(i));
+    style.setProperty('--on-swatch', swatchInk(i));
+  });
   const auto = bindAutosave(
     form,
     async () => {

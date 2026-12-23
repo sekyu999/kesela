@@ -63,7 +63,7 @@ test('版1のバックアップは最新の版に変換して読み込める', (
   delete b.settings;
   const r = parseBackup(JSON.stringify(b));
   assert.equal(r.ok, true);
-  assert.equal(r.backup.schemaVersion, 11);
+  assert.equal(r.backup.schemaVersion, 12);
   assert.deepEqual(r.backup.data.plans, []);
   assert.equal(r.backup.data.budgets, undefined); // 版8 で予算はやめた
   assert.deepEqual(r.backup.data.foodGroups, []);
@@ -130,7 +130,7 @@ test('版9 → 版10：使わない項目・行を取り除き、足りない項
   assert.deepEqual(d.shoppingListItems[0], { id: 'i1', productId: null, name: 'アイス', quantity: 1, source: 'manual' });
   assert.deepEqual(d.priceRecords.map((x) => [x.price, 'quantity' in x, 'rawName' in x]), [[228, false, false], [250, false, false]]);
   assert.deepEqual(d.plans.map((p) => [p.id, p.sortOrder, 'done' in p]), [['a', 2, false], ['b', 1, false]]); // 今の見た目（金額の大きい順）のまま
-  assert.deepEqual(d.expenseCategories, [{ id: 'e1', name: '外食', defaultOrder: 1, groupId: null }]);
+  assert.deepEqual(d.expenseCategories, [{ id: 'e1', name: '外食', colorIndex: 1, defaultOrder: 1, groupId: null }]);
   assert.equal('storeId' in d.transactions[0], false);
   assert.deepEqual([d.fixedCosts[0].colorIndex, d.fixedCosts[0].everyMonths, 'categoryId' in d.fixedCosts[0]], [0, 1, false]);
   // もう一度通しても変わらない

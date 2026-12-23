@@ -5,7 +5,7 @@ import { nameKey } from '../domain/product.js';
 import { ValidationError } from './productRepo.js';
 import { t } from '../lib/i18n.js';
 
-/** 並び順どおりの全カテゴリ（色は持たない。expenseCategoryColors() で決める） */
+/** 並び順どおりの全カテゴリ */
 export async function listExpenseCategories() {
   const all = await db.expenseCategories.toArray();
   // 収入のカテゴリは v1.24 でなくした（整理前の端末から同期で入ってくることがある）
@@ -26,7 +26,7 @@ function assertUnique(all, { name, groupId }, exceptId) {
   if (dup) throw new ValidationError({ name: '同じ名前のカテゴリがすでにあります' });
 }
 
-export async function addExpenseCategory({ name: rawName, groupId = null }) {
+export async function addExpenseCategory({ name: rawName, groupId = null, colorIndex }) {
   const name = checkName(rawName);
   return db.transaction('rw', db.expenseCategories, async () => {
     const all = await db.expenseCategories.toArray();
@@ -35,6 +35,7 @@ export async function addExpenseCategory({ name: rawName, groupId = null }) {
       id: newId(),
       name,
       groupId: groupId || null,
+      colorIndex: Number(colorIndex) || 0,
       defaultOrder: Math.max(0, ...all.map((c) => c.defaultOrder)) + 1,
     };
     await db.expenseCategories.add(cat);
@@ -42,7 +43,7 @@ export async function addExpenseCategory({ name: rawName, groupId = null }) {
   });
 }
 
-export async function updateExpenseCategory(id, { name: rawName, groupId }) {
+export async function updateExpenseCategory(id, { name: rawName, groupId, colorIndex }) {
   const name = checkName(rawName);
   await db.transaction('rw', db.expenseCategories, async () => {
     const all = await db.expenseCategories.toArray();
@@ -50,7 +51,7 @@ export async function updateExpenseCategory(id, { name: rawName, groupId }) {
     if (!me) return;
     const next = groupId || null;
     assertUnique(all, { name, groupId: next }, id);
-    const changes = { name, groupId: next };
+    const changes = { name, groupId: next, colorIndex: Number(colorIndex) || 0 };
     // 別のグループに移したら、そのグループの最後に置く
     if (next !== (me.groupId ?? null)) changes.defaultOrder = Math.max(0, ...all.map((c) => c.defaultOrder)) + 1;
     await db.expenseCategories.update(id, changes);

@@ -8,7 +8,7 @@ import { toast } from '../ui/toast.js';
 import { calcFieldHtml, bindCalcField } from '../ui/calcPad.js';
 import { listExpenseCategories, listExpenseGroups } from '../data/expenseCategoryRepo.js';
 import { getMeta, META } from '../data/metaRepo.js';
-import { normalizeReserve, groupExpenseCategories, expenseCategoryColors, expenseCategoryName } from '../domain/kakeibo.js';
+import { normalizeReserve, groupExpenseCategories, expenseGroupColors, expenseCategoryName } from '../domain/kakeibo.js';
 import { getTransaction, saveTransaction, deleteTransaction, restoreTransaction, recentMemos } from '../data/transactionRepo.js';
 import { PEN_ICON } from '../ui/icons.js';
 import { swatchColor } from '../ui/swatch.js';
@@ -42,19 +42,18 @@ async function bindReserveCheck(form) {
 }
 
 /**
- * カテゴリのチップ。グループの順に、行を分けずに続けて並べる（グループは色で見分ける。名前は読み上げだけ）。
+ * カテゴリのチップ。グループの順に、行を分けずに続けて並べる（丸＝カテゴリの色、枠線＝グループの色。グループの名前は読み上げだけ）。
  * tail は最後に続けて置くボタン（カテゴリの編集など）
  */
 function chipsHtml(categories, groups, selected, tail = '') {
-  const colors = expenseCategoryColors(categories, groups);
+  const groupColors = expenseGroupColors(groups);
   return (
     groupExpenseCategories(categories, groups)
-      .flatMap((s) => s.items)
-      .map((c) => {
-        const { colorIndex, shade } = colors.get(c.id);
-        return `<button type="button" class="chip-cat" role="radio" data-cat="${c.id}" aria-label="${esc(expenseCategoryName(c, groups))}"
-          aria-checked="${String(c.id === selected)}" style="--swatch: ${swatchColor(colorIndex, shade)}">
-          <span class="chip-dot" aria-hidden="true"></span>${esc(c.name)}</button>`;
+      .flatMap(({ group, items }) => {
+        const border = group ? `; --group: ${swatchColor(groupColors.get(group.id))}` : '';
+        return items.map((c) => `<button type="button" class="chip-cat" role="radio" data-cat="${c.id}" aria-label="${esc(expenseCategoryName(c, groups))}"
+          aria-checked="${String(c.id === selected)}" style="--swatch: ${swatchColor(c.colorIndex)}${border}">
+          <span class="chip-dot" aria-hidden="true"></span>${esc(c.name)}</button>`);
       })
       .join('') + tail
   );

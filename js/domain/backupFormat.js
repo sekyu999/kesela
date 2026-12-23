@@ -16,7 +16,7 @@ import { newId } from '../lib/util.js';
 export const APP_ID = 'kesela';
 /** 以前のアプリ名（この名前のバックアップも読み込める） */
 export const OLD_APP_IDS = ['yuteli'];
-export const CURRENT_SCHEMA_VERSION = 11;
+export const CURRENT_SCHEMA_VERSION = 12;
 
 /**
  * 読み込み失敗の結果。error は日本語の文（テスト・ログ用）、
@@ -88,7 +88,7 @@ const RULES = {
   expenseGroups: (r) =>
     !isStr(r.name) ? 'name' : !isNumOrNone(r.colorIndex) ? 'colorIndex' : !isNum(r.sortOrder) ? 'sortOrder' : null,
   expenseCategories: (r) =>
-    !isStr(r.name) ? 'name' : !isNum(r.defaultOrder) ? 'defaultOrder' : !isStrOrNull(r.groupId) ? 'groupId' : null,
+    !isStr(r.name) ? 'name' : !isNum(r.defaultOrder) ? 'defaultOrder' : !isStrOrNull(r.groupId) ? 'groupId' : !isNumOrNone(r.colorIndex) ? 'colorIndex' : null,
   transactions: (r) =>
     !isKind(r.type)
       ? 'type'
@@ -210,6 +210,11 @@ const MIGRATIONS = {
   },
   // 版10 → 版11：家計のグループの色を持たない（並び順から決める）
   11: (b) => {
+    b.data = tidyData(b.data);
+    return b;
+  },
+  // 版11 → 版12：家計のカテゴリが、また1つずつ色を持つ（版9 までの色があれば、それを使う）
+  12: (b) => {
     b.data = tidyData(b.data);
     return b;
   },

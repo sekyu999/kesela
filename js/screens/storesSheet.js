@@ -15,7 +15,6 @@ import {
   setStoreColor,
 } from '../data/storeRepo.js';
 import { storeBadgeHtml, colorPickerHtml } from '../ui/storeBadge.js';
-import { PALETTE_SIZE } from '../domain/kakeibo.js';
 import { esc } from '../lib/util.js';
 import { t } from '../lib/i18n.js';
 
@@ -101,7 +100,7 @@ async function openStoreSheet(storeId) {
       </form>
       <section style="margin-top:18px">
         <h3 class="section-title">${t('お店の色')}</h3>
-        ${colorPickerHtml(store.colorIndex ?? 0, PALETTE_SIZE)}
+        ${colorPickerHtml(store.colorIndex ?? 0)}
       </section>
       <div class="form-actions"><button type="button" class="btn-danger-text" data-delete-store>${t('この店舗を削除')}</button></div>`,
     onClose: () => auto.flush(),

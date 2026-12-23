@@ -1,6 +1,8 @@
 // 家計簿の計算（月の集計・予算・カテゴリ別・貯金ペース・達成見込み）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PALETTE_ORDER } from '../js/ui/swatch.js';
 import {
   monthRange,
   monthOf,
@@ -15,7 +17,9 @@ import {
   reserveState,
   validateReserveInput,
   expenseCategoryName,
-  expenseCategoryColors,
+  fillCategoryColors,
+  nextCategoryColor,
+  PALETTE_SIZE,
   expenseGroupColors,
   groupExpenseCategories,
 } from '../js/domain/kakeibo.js';
@@ -87,7 +91,7 @@ test('固定費はカテゴリではなく固定費の名前と色でまとめ�
     rows.map((r) => [r.name, r.amount, r.colorIndex, r.fixedCostId]),
     [
       ['家賃', 92000, 4, 'f1'],
-      ['食費', 30000, 9, null],
+      ['食費', 30000, 0, null],
     ]
   );
 });
@@ -215,13 +219,31 @@ test('グループに入っているカテゴリは、グループでまとめ�
   assert.deepEqual(groupExpenseCategories(cats, groups).map((s) => [s.group?.name ?? null, s.items.map((c) => c.id)]), [['食費', ['a', 'b']], [null, ['c', 'd']]]);
 });
 
-test('カテゴリの色：グループの色で、並び順が下ほど濃い', () => {
-  const groups = [{ id: 'g', name: '体験', colorIndex: 4, sortOrder: 1 }, { id: 'h', name: '1つだけ', colorIndex: 2, sortOrder: 2 }];
-  const cats = [...'abc'].map((id, i) => ({ id, name: id, defaultOrder: i + 1, groupId: 'g' })).concat({ id: 'd', name: 'd', defaultOrder: 1, groupId: 'h' });
-  const c = expenseCategoryColors(cats, groups);
-  assert.ok([...'abc'].every((id) => c.get(id).colorIndex === 0));
-  assert.ok(c.get('a').shade < c.get('b').shade && c.get('b').shade < c.get('c').shade);
-  assert.deepEqual(c.get('d'), { colorIndex: 1, shade: 0 });
+test('カテゴリの色：ない物だけに、画面の並び順で、使っていない色を入れる', () => {
+  const groups = [{ id: 'g', name: 'g', sortOrder: 2 }, { id: 'h', name: 'h', sortOrder: 1 }];
+  const cats = () => [
+    { id: 'a', defaultOrder: 2, groupId: 'g' },
+    { id: 'b', defaultOrder: 1, groupId: 'g', colorIndex: 11 },
+    { id: 'c', defaultOrder: 3, groupId: 'h' },
+  ];
+  const x = cats();
+  fillCategoryColors(x, groups);
+  assert.equal(x[1].colorIndex, 11); // 選んである色は変えない
+  assert.equal(new Set(x.map((c) => c.colorIndex)).size, 3);
+  const y = cats().reverse(); // 読み込んだ順が違っても同じ結果（2台の端末で別々に整理しても食い違わない）
+  fillCategoryColors(y, groups);
+  assert.deepEqual(y.reverse(), x);
+  // 24色を使い切るまで重ならない
+  const many = Array.from({ length: PALETTE_SIZE }, (_, i) => ({ id: `${i}`, defaultOrder: i }));
+  fillCategoryColors(many);
+  assert.equal(new Set(many.map((c) => c.colorIndex)).size, PALETTE_SIZE);
+  assert.ok(Number.isInteger(nextCategoryColor(many)));
+});
+
+test('色を選ぶ欄は、パレットの全部の色を1回ずつ並べ、css にも同じ数の色がある', () => {
+  assert.deepEqual([...PALETTE_ORDER].sort((a, b) => a - b), Array.from({ length: PALETTE_SIZE }, (_, i) => i));
+  const css = readFileSync(new URL('../css/base.css', import.meta.url), 'utf8');
+  for (let i = 1; i <= PALETTE_SIZE; i++) assert.equal(css.split(` --swatch-${i}:`).length - 1, 2, `--swatch-${i}（明・暗）`);
 });
 
 test('固定費から入った記録・収入は、カテゴリがなくても直せる', () => {

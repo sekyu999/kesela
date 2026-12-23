@@ -27,7 +27,7 @@
   --tabbar-h: 60px;
 
   /* ---- 色のパレット（円グラフ・お店の色）。テーマを変えても同じ色を使う。
-         ブランドの紺・黄になじむ、中くらいの濃さの10色。上に白い文字を置いても読める ---- */
+         1〜10 はブランドの紺・黄になじむ、中くらいの濃さの色。上に白い文字を置いても読める ---- */
   --swatch-1: #1d4e89;
   --swatch-2: #c77a16;
   --swatch-3: #2e7d62;
@@ -38,6 +38,31 @@
   --swatch-8: #6e7f2e;
   --swatch-9: #8a5a3b;
   --swatch-10: #44557a;
+  /* v1.26 で足した14色。明るい色の上に置く文字は --on-swatch-N の濃い色にする（ない色は白） */
+  --swatch-11: #4da3dc;
+  --swatch-12: #dba91c;
+  --swatch-13: #98ba33;
+  --swatch-14: #5fc09b;
+  --swatch-15: #ee8a6e;
+  --swatch-16: #ab92da;
+  --swatch-17: #e588b0;
+  --swatch-18: #d6283a;
+  --swatch-19: #2b66e0;
+  --swatch-20: #2f9e3f;
+  --swatch-21: #a83fbd;
+  --swatch-22: #25b3c7;
+  --swatch-23: #8b9099;
+  --swatch-24: #c9ae84;
+  --on-swatch-11: #1c2433;
+  --on-swatch-12: #1c2433;
+  --on-swatch-13: #1c2433;
+  --on-swatch-14: #1c2433;
+  --on-swatch-15: #1c2433;
+  --on-swatch-16: #1c2433;
+  --on-swatch-17: #1c2433;
+  --on-swatch-22: #1c2433;
+  --on-swatch-23: #1c2433;
+  --on-swatch-24: #1c2433;
   --kb-fixed: #6b7280; /* 円グラフの「固定費」のまとまり */
 
   --fs: 0.82;               /* 文字の大きさの倍率（設定で変更。js/ui/fontSize.js の DEFAULT_SCALE と合わせる） */
@@ -77,6 +102,20 @@
     --swatch-8: #7f9138;
     --swatch-9: #a87f58;
     --swatch-10: #6b7da8;
+    --swatch-11: #79c3f5;
+    --swatch-12: #ebc244;
+    --swatch-13: #b4d455;
+    --swatch-14: #82dbb9;
+    --swatch-15: #f8a78f;
+    --swatch-16: #c9b5f2;
+    --swatch-17: #f5a6c7;
+    --swatch-18: #e8434f;
+    --swatch-19: #4f7ff5;
+    --swatch-20: #3aa24a;
+    --swatch-21: #c25cd6;
+    --swatch-22: #45d0e0;
+    --swatch-23: #a9aeb7;
+    --swatch-24: #dcc49d;
     --kb-fixed: #7b8494;
   }
 }

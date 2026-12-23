@@ -955,7 +955,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .cat-nav .mark { width: 28px; height: 28px; }
 .cat-nav .mark svg { width: 17px; height: 17px; }
 .cat-nav button[aria-current] { color: var(--text); font-weight: 700; }
-.cat-nav button[aria-current] .mark { background: var(--swatch); color: #fff; }
+.cat-nav button[aria-current] .mark { background: var(--swatch); color: var(--on-swatch, #fff); }
 
 /* 月の切り替え */
 .month-nav { display: flex; align-items: center; gap: 8px; }
@@ -1012,9 +1012,10 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 /* 円グラフ（ドーナツ）。名前は輪の上に出す */
 .kb-donut { display: block; width: 100%; max-width: 290px; height: auto; margin: 0 auto; }
 .kb-donut path { stroke: var(--surface); stroke-width: 1.2; stroke-linejoin: round; cursor: pointer; }
-.kb-donut text { fill: #fff; font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.kb-donut text.is-group { font-weight: 700; }
-.kb-donut text.on-light { fill: #1c2433; }
+.kb-donut text { font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.kb-donut text { stroke-width: 0; }
+.kb-donut text.is-fixed { stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+.kb-donut .kb-stripe { pointer-events: none; }
 .kb-legend { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .kb-legend li { display: flex; align-items: center; gap: 7px; min-height: 22px; font-size: var(--fz-sub); }
 .kb-legend li .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1065,10 +1066,13 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .chip-cat {
   display: inline-flex; align-items: center; gap: 6px;
   min-height: 40px; padding: 0 12px;
-  border: 1px solid var(--border); border-radius: 20px; background: var(--surface);
+  border: 1.5px solid var(--group, var(--border)); border-radius: 20px; background: var(--surface);
   font-size: calc(15px * var(--fs));
 }
-.chip-cat[aria-checked="true"] { border-color: var(--swatch); background: color-mix(in srgb, var(--swatch) 14%, var(--surface)); font-weight: 700; }
+.chip-cat[aria-checked="true"] {
+  background: color-mix(in srgb, var(--group, var(--accent)) 26%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--group, var(--accent)); font-weight: 700;
+}
 .chip-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--swatch, var(--border)); }
 .kb-catbudget label { display: flex; align-items: center; gap: 7px; }
 
@@ -1099,14 +1103,14 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .store-initial {
   display: inline-flex; align-items: center; justify-content: center;
   flex: none; width: 19px; height: 19px; border-radius: 50%;
-  background: var(--swatch, var(--border)); color: #fff;
+  background: var(--swatch, var(--border)); color: var(--on-swatch, #fff);
   font-size: calc(11px * var(--fs)); font-weight: 700; line-height: 1;
 }
 .store-badge-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .price-line .store-badge + .store-badge { margin-left: 6px; }
 
-.color-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
-.color-swatch { width: 34px; height: 34px; border: 2px solid transparent; border-radius: 50%; }
+.color-pick { display: grid; grid-template-columns: repeat(8, 1fr); justify-items: center; gap: 9px 4px; margin-top: 8px; }
+.color-swatch { width: 32px; height: 32px; padding: 0; border: 2px solid transparent; border-radius: 50%; }
 .color-swatch[aria-checked="true"] { border-color: var(--text); box-shadow: 0 0 0 2px var(--surface) inset; }
 
 /* 買い物リスト：最安のお店 */
@@ -1276,7 +1280,7 @@ html { overflow-anchor: none; }
   background: color-mix(in srgb, var(--swatch) 15%, var(--surface)); color: var(--swatch);
 }
 .mark svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.mark.is-solid { background: var(--swatch); color: #fff; font-size: 17px; font-weight: 700; line-height: 1; }
+.mark.is-solid { background: var(--swatch); color: var(--on-swatch, #fff); font-size: 17px; font-weight: 700; line-height: 1; }
 .mark.is-none { border: 2px dashed var(--border); background: none; }
 .cat-title { display: flex; align-items: center; gap: 6px; }
 .cat-title .mark { width: 22px; height: 22px; }
@@ -1298,7 +1302,7 @@ html { overflow-anchor: none; }
 }
 .icon-picker .pick-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.3; }
 .icon-picker button[aria-checked="true"] { color: var(--text); font-weight: 700; }
-.icon-picker button[aria-checked="true"] .mark { background: var(--swatch); color: #fff; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.icon-picker button[aria-checked="true"] .mark { background: var(--swatch); color: var(--on-swatch, #fff); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
 .icon-picker button[aria-checked="true"] .mark.is-none { background: var(--border); }
 .icon-picker.is-compact { grid-auto-columns: 48px; }
 
