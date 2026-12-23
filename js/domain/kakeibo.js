@@ -21,26 +21,37 @@ export const DEFAULT_EXPENSE_GROUPS = [
   { name: '美容', categories: ['服', 'サロン', 'コスメ'] }, // i18n-ignore
 ];
 
-/** グループの色に使う数（パレットの最初の9色を、上から順番に割り当てる） */
+/** 色のないグループに、上から順番に割り当てる色の数（パレットの最初の9色） */
 const GROUP_COLORS = 9;
 /** 色が決まらない時の色（灰色がかった紺） */
 const FALLBACK_COLOR = 9;
 /** 色を選んでいないカテゴリに割り当てる順番（グループの色と重ならない色から。隣どうしが似ないように） */
 const CATEGORY_COLORS = [11, 19, 14, 10, 16, 20, 12, 21, 23, 18, 17, 13, 15, 22, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 /**
- * グループの色。上から順番に、パレットの色を割り当てる
+ * グループの色。選んだ色。ない物だけは、上から順番に割り当てる
  * @returns {Map<string, number>} グループID → colorIndex
  */
 export function expenseGroupColors(expenseGroups = []) {
   const sorted = [...expenseGroups].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
-  return new Map(sorted.map((g, i) => [g.id, i % GROUP_COLORS]));
+  return new Map(sorted.map((g, i) => [g.id, g.colorIndex ?? i % GROUP_COLORS]));
 }
 
-/** まだ使っていない色（全部使っていたら、使っている数が少ない色） */
-export function nextCategoryColor(categories) {
-  const used = new Map(CATEGORY_COLORS.map((i) => [i, 0]));
-  for (const c of categories) if (used.has(c.colorIndex)) used.set(c.colorIndex, used.get(c.colorIndex) + 1);
-  return CATEGORY_COLORS.reduce((best, i) => (used.get(i) < used.get(best) ? i : best));
+/** order の順に見て、まだ使っていない色（全部使っていたら、使っている数が少ない色） */
+function unusedColor(rows, order) {
+  const used = new Map(order.map((i) => [i, 0]));
+  for (const r of rows) if (used.has(r.colorIndex)) used.set(r.colorIndex, used.get(r.colorIndex) + 1);
+  return order.reduce((best, i) => (used.get(i) < used.get(best) ? i : best));
+}
+
+/** 新しいカテゴリの色 */
+export const nextCategoryColor = (categories) => unusedColor(categories, CATEGORY_COLORS);
+/** 新しいグループの色（パレットの最初から） */
+export const nextGroupColor = (groups) => unusedColor(groups, [...Array(PALETTE_SIZE).keys()]);
+
+/** 色のないグループに、今見えている色（上から順番の色）を入れる（渡された行を書き換える） */
+export function fillGroupColors(expenseGroups) {
+  const colors = expenseGroupColors(expenseGroups);
+  for (const g of expenseGroups) g.colorIndex ??= colors.get(g.id);
 }
 
 /** 色のないカテゴリに、画面の並び順で色を入れる（渡された行を書き換える。同じデータなら結果はいつも同じ） */

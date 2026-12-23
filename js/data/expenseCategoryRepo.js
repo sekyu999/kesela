@@ -86,8 +86,8 @@ export async function listExpenseGroups() {
   return all.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 }
 
-/** グループを保存する（id がなければ新規）。色は並び順から決まるので持たない */
-export async function saveExpenseGroup(id, { name: rawName }) {
+/** グループを保存する（id がなければ新規） */
+export async function saveExpenseGroup(id, { name: rawName, colorIndex }) {
   const name = String(rawName ?? '').trim();
   if (!name) throw new ValidationError({ name: 'グループ名を入力してください' });
   if (name.length > 20) throw new ValidationError({ name: '20文字以内にしてください' });
@@ -100,6 +100,7 @@ export async function saveExpenseGroup(id, { name: rawName }) {
     const group = {
       id: old?.id ?? newId(),
       name,
+      colorIndex: Number(colorIndex) || 0,
       sortOrder: old?.sortOrder ?? Math.max(0, ...all.map((g) => g.sortOrder ?? 0)) + 1,
     };
     await db.expenseGroups.put(group);

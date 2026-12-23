@@ -21,6 +21,8 @@ import {
   nextCategoryColor,
   PALETTE_SIZE,
   expenseGroupColors,
+  fillGroupColors,
+  nextGroupColor,
   groupExpenseCategories,
 } from '../js/domain/kakeibo.js';
 
@@ -253,12 +255,11 @@ test('固定費から入った記録・収入は、カテゴリがなくても�
   assert.equal(validateTransactionInput({ ...base, type: 'income' }).ok, true);
 });
 
-test('グループの色：上から順番。並べ替えると変わる', () => {
-  const g = (id, sortOrder) => ({ id, name: id, sortOrder, colorIndex: 7 });
-  assert.deepEqual([...expenseGroupColors([g('b', 2), g('a', 1)])], [['a', 0], ['b', 1]]);
-  assert.deepEqual([...expenseGroupColors([g('b', 1), g('a', 2)])], [['b', 0], ['a', 1]]);
-  // 色が足りなくなったら最初に戻る。グループなし用の色（9）は使わない
-  const many = expenseGroupColors(Array.from({ length: 10 }, (_, i) => g(`g${i}`, i + 1)));
-  assert.equal(many.get('g8'), 8);
-  assert.equal(many.get('g9'), 0);
+test('グループの色：選んだ色を使い、並べ替えても変わらない。ない物だけ上から順番の色', () => {
+  const groups = [{ id: 'b', sortOrder: 2 }, { id: 'a', sortOrder: 1 }, { id: 'c', sortOrder: 3, colorIndex: 20 }];
+  fillGroupColors(groups);
+  assert.deepEqual(groups.map((g) => [g.id, g.colorIndex]), [['b', 1], ['a', 0], ['c', 20]]);
+  groups[0].sortOrder = 0; // いちばん上へ
+  assert.equal(expenseGroupColors(groups).get('b'), 1);
+  assert.equal(nextGroupColor(groups), 2);
 });

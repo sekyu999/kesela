@@ -2,7 +2,7 @@
 // バックアップの版10への変換、書き出し、端末のデータの整理（js/data/tidyRepo.js）の3か所で同じものを使う。
 // 何度通しても結果は同じ。知らない項目（同期用の部品が付ける物など）は触らない
 import { categoryLook } from './categoryLook.js';
-import { fillCategoryColors } from './kakeibo.js';
+import { fillCategoryColors, fillGroupColors } from './kakeibo.js';
 import { byPlanOrder } from './plans.js';
 
 /** 使わなくなった項目（テーブル → 項目名） */
@@ -17,8 +17,6 @@ const DROP = {
   plans: ['done'],
   // 収入のカテゴリをなくしたので種類は要らない
   expenseCategories: ['type'],
-  // 色は並び順から決める（v1.25）
-  expenseGroups: ['colorIndex'],
   // 記録に店舗を付ける機能は作っていない
   transactions: ['storeId'],
   // 固定費はカテゴリを持たない（v1.15）
@@ -76,10 +74,9 @@ export function tidyData(data) {
       });
   }
   if (Array.isArray(out.plans)) fillPlanOrder(out.plans);
-  if (Array.isArray(out.expenseCategories)) {
-    const rows = (list) => (Array.isArray(list) ? list.filter((r) => r && typeof r === 'object') : []);
-    fillCategoryColors(rows(out.expenseCategories), rows(out.expenseGroups));
-  }
+  const rows = (list) => (Array.isArray(list) ? list.filter((r) => r && typeof r === 'object') : []);
+  fillGroupColors(rows(out.expenseGroups));
+  fillCategoryColors(rows(out.expenseCategories), rows(out.expenseGroups));
   return out;
 }
 

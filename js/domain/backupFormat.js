@@ -16,7 +16,7 @@ import { newId } from '../lib/util.js';
 export const APP_ID = 'kesela';
 /** 以前のアプリ名（この名前のバックアップも読み込める） */
 export const OLD_APP_IDS = ['yuteli'];
-export const CURRENT_SCHEMA_VERSION = 12;
+export const CURRENT_SCHEMA_VERSION = 13;
 
 /**
  * 読み込み失敗の結果。error は日本語の文（テスト・ログ用）、
@@ -208,13 +208,18 @@ const MIGRATIONS = {
     b.data = tidyData(b.data);
     return b;
   },
-  // 版10 → 版11：家計のグループの色を持たない（並び順から決める）
+  // 版10 → 版11：家計のグループの色をなくした（版13 で戻したので、今は整理だけ）
   11: (b) => {
     b.data = tidyData(b.data);
     return b;
   },
   // 版11 → 版12：家計のカテゴリが、また1つずつ色を持つ（版9 までの色があれば、それを使う）
   12: (b) => {
+    b.data = tidyData(b.data);
+    return b;
+  },
+  // 版12 → 版13：家計のグループも、また色を持つ（なければ並び順の色を入れる）
+  13: (b) => {
     b.data = tidyData(b.data);
     return b;
   },
