@@ -171,7 +171,13 @@ async function loadMoney(key) {
   const savings = income - expense;
 
   // 固定費がまだ今月の記録に入っていないか（アプリを開くと入る）
-  const active = fixedCosts.filter((f) => (!f.startMonth || f.startMonth <= month) && (!f.endMonth || f.endMonth >= month));
+  const active = fixedCosts.filter((f) => {
+    if ((f.startMonth && f.startMonth > month) || (f.endMonth && f.endMonth < month)) return false;
+    if (f.skipMonths?.includes(month)) return false; // その月の記録を自分で消した
+    const every = Number(f.everyMonths) || 1;
+    // 「請求の月にまとめて」は、来る月だけ
+    return every === 1 || f.spread !== false || !f.startMonth || monthsBetween(f.startMonth, month) % every === 0;
+  });
   const done = new Set(rowsNow.filter((t) => t.fixedCostId).map((t) => t.fixedCostId));
   const pending = active.filter((f) => !done.has(f.id)).length;
 

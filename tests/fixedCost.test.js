@@ -5,6 +5,7 @@ import {
   isActiveIn,
   dateInMonth,
   fixedRowId,
+  fixedRowMonth,
   monthsToGenerate,
   futureMonths,
   rowsToCreate,
@@ -142,4 +143,12 @@ test('先の月の分もあらかじめ作る（開いた月まで伸ばせる�
   assert.deepEqual(futureMonths('2026-11', '2027-04'), ['2026-12', '2027-01', '2027-02', '2027-03', '2027-04']);
   // 過ぎた月を渡しても、既定の先読み分は作る
   assert.equal(futureMonths('2026-11', '2026-05').length, 3);
+});
+
+test('消した月には作り直さない。ID から何月分かが分かる', () => {
+  const fc = { id: 'a-1', type: 'expense', amount: 1000, startMonth: '2026-10', skipMonths: ['2026-12'] };
+  assert.equal(rowsToCreate([fc], [], '2026-12', 'x').length, 0);
+  assert.equal(rowsToCreate([fc], [], '2027-01', 'x').length, 1);
+  assert.equal(fixedRowMonth(fixedRowId('a-1', '2026-12')), '2026-12');
+  assert.equal(fixedRowMonth('a-1'), null);
 });

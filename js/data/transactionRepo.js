@@ -2,6 +2,7 @@
 import { db } from './db.js';
 import { newId, nowIso } from '../lib/util.js';
 import { validateTransactionInput, monthRange } from '../domain/kakeibo.js';
+import { fixedRowMonth } from '../domain/fixedCost.js';
 import { ValidationError } from './productRepo.js';
 
 /** その月の記録（日付の新しい順） */
@@ -11,23 +12,9 @@ export async function listByMonth(month) {
   return rows.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
 }
 
-/**
- * これまでに書いたメモ（新しい順・重複なし）。メモ欄の入力候補に使う
- */
-export async function recentMemos(limit = 30) {
-  const seen = new Set();
-  const out = [];
-  await db.transactions
-    .orderBy('date')
-    .reverse()
-    .until(() => out.length >= limit)
-    .each((r) => {
-      const m = String(r.memo ?? '').trim();
-      if (!m || seen.has(m)) return;
-      seen.add(m);
-      out.push(m);
-    });
-  return out;
+/** メモの付いた記録（メモの候補を選ぶのに使う） */
+export function listMemoRows() {
+  return db.transactions.filter((r) => !!r.memo).toArray();
 }
 
 /** 予備費から出した記録（全期間。残りの計算に使う。件数は多くならない） */
@@ -65,11 +52,27 @@ export async function saveTransaction(id, raw) {
   return row;
 }
 
+/** 記録を消す。固定費から入った記録なら、その月には入れ直さないよう固定費に印を付ける */
 export async function deleteTransaction(id) {
-  await db.transactions.delete(id);
+  await db.transaction('rw', db.transactions, db.fixedCosts, async () => {
+    const row = await db.transactions.get(id);
+    await setSkipped(row, true);
+    await db.transactions.delete(id);
+  });
 }
 
 /** 消した記録を元に戻す（「元に戻す」用） */
 export async function restoreTransaction(row) {
-  await db.transactions.put(row);
+  await db.transaction('rw', db.transactions, db.fixedCosts, async () => {
+    await setSkipped(row, false);
+    await db.transactions.put(row);
+  });
+}
+
+async function setSkipped(row, skipped) {
+  const month = fixedRowMonth(row?.id);
+  const fc = month && row.fixedCostId ? await db.fixedCosts.get(row.fixedCostId) : null;
+  if (!fc) return;
+  const others = (fc.skipMonths ?? []).filter((m) => m !== month);
+  await db.fixedCosts.update(fc.id, { skipMonths: skipped ? [...others, month].sort() : others });
 }

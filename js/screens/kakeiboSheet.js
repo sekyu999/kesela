@@ -9,7 +9,9 @@ import { calcFieldHtml, bindCalcField } from '../ui/calcPad.js';
 import { listExpenseCategories, listExpenseGroups } from '../data/expenseCategoryRepo.js';
 import { getMeta, META } from '../data/metaRepo.js';
 import { normalizeReserve, groupExpenseCategories, expenseGroupColors, expenseCategoryName } from '../domain/kakeibo.js';
-import { getTransaction, saveTransaction, deleteTransaction, restoreTransaction, recentMemos } from '../data/transactionRepo.js';
+import { getTransaction, saveTransaction, deleteTransaction, restoreTransaction, listMemoRows } from '../data/transactionRepo.js';
+import { loadReadings } from '../data/kanjiReadings.js';
+import { predictMemos, categoryOfMemo } from '../domain/memoPredict.js';
 import { PEN_ICON } from '../ui/icons.js';
 import { swatchColor } from '../ui/swatch.js';
 import { ValidationError } from '../data/productRepo.js';
@@ -59,6 +61,63 @@ function chipsHtml(categories, groups, selected, tail = '') {
   );
 }
 
+/**
+ * カテゴリのチップと、メモの候補をつなぐ（かんたん入力・記録のシート共通）。
+ * ・候補は、金額・カテゴリ・入力中の文字に合う過去のメモ
+ * ・候補を押すと、カテゴリを選んでいなければ前回のカテゴリも入れる
+ */
+function bindMemoAndCategory(form, { categories, getAmount, box }) {
+  const catInput = form.elements.namedItem('categoryId');
+  const catsEl = form.querySelector('[data-cats]');
+  const ids = new Set(categories.map((c) => c.id));
+  let rows = [];
+  let readings = new Map();
+  /** 今のカテゴリが、メモから自動で入れた物か（自分で選んだ物は変えない） */
+  let auto = false;
+
+  function select(id) {
+    catInput.value = id;
+    catsEl.querySelectorAll('[data-cat]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.cat === id)));
+    form.querySelector('[data-error-for="categoryId"]').textContent = '';
+    suggest.update();
+  }
+
+  const suggest = bindSuggest(
+    form.elements.namedItem('memo'),
+    async () => {
+      [rows, readings] = await Promise.all([listMemoRows(), loadReadings()]);
+      return rows;
+    },
+    {
+      box,
+      idle: !!catInput, // 固定費・収入の記録では、触った時だけ出す
+      // 何も入れていない時は、触るまで出さない
+      pick: (list, text) => {
+        const amount = getAmount();
+        const categoryId = auto ? null : catInput?.value;
+        if (!text.trim() && !amount && !categoryId && document.activeElement !== form.elements.namedItem('memo')) return [];
+        return predictMemos(list, { text, amount, categoryId, today: todayLocal(), readings });
+      },
+      onPick: (memo) => {
+        if (!catInput || (catInput.value && !auto)) return;
+        const id = categoryOfMemo(rows, memo, ids);
+        if (!id) return;
+        auto = true;
+        select(id);
+      },
+    }
+  );
+
+  catsEl?.addEventListener('click', (e) => {
+    const cat = e.target.closest('[data-cat]');
+    if (!cat) return;
+    auto = false;
+    select(cat.dataset.cat);
+  });
+
+  return suggest;
+}
+
 // ===================== かんたん入力（常に表示） =====================
 
 /**
@@ -79,7 +138,10 @@ export function quickFormHtml() {
                aria-label="${t('メモ')}" placeholder="${t('メモ')}">
       </div>
       <p class="field-error" data-error-for="date"></p>
-      ${reserveCheckHtml()}
+      <div class="quick-extra">
+        <div class="quick-suggest" data-memo-suggest></div>
+        ${reserveCheckHtml()}
+      </div>
       <button type="submit" class="btn btn-primary btn-block quick-save">${t('記録する')}</button>
     </form>`;
 }
@@ -89,19 +151,18 @@ export function quickFormHtml() {
  * @param {HTMLElement} root quickFormHtml を入れた要素
  * @param {Array} categories 家計簿のカテゴリ
  * @param {Array} groups カテゴリのグループ
- * @returns {{ destroy: () => void }}
+ * @returns {{ destroy: () => void, changeDay: (from:string, to:string) => void }}
  */
 export function bindQuickForm(root, categories, groups) {
   const form = root.querySelector('form');
   bindErrorClear(form);
-  const pad = bindCalcField(root, 'amount');
+  let memoSuggest = null;
+  const pad = bindCalcField(root, 'amount', { onChange: () => memoSuggest?.update() });
   const catInput = form.elements.namedItem('categoryId');
   const memoInput = form.elements.namedItem('memo');
   const dateInput = form.elements.namedItem('date');
   const catsEl = form.querySelector('[data-cats]');
 
-  // メモの候補（過去に書いたメモ）は入力欄の下に出す
-  const memoSuggest = bindSuggest(memoInput, () => recentMemos());
   const reserveInput = form.elements.namedItem('reserve');
   bindReserveCheck(form).catch((e) => console.error(e));
   dateInput.value = todayLocal();
@@ -112,15 +173,9 @@ export function bindQuickForm(root, categories, groups) {
     '',
     `<button type="button" class="chip-cat chip-edit" data-cat-edit-all aria-label="${esc(t('カテゴリを編集'))}">${PEN_ICON}</button>`
   );
+  memoSuggest = bindMemoAndCategory(form, { categories, getAmount: () => Number(pad.value) || 0, box: form.querySelector('[data-memo-suggest]') });
 
   form.addEventListener('click', (e) => {
-    const cat = e.target.closest('[data-cat]');
-    if (cat) {
-      catInput.value = cat.dataset.cat;
-      catsEl.querySelectorAll('[data-cat]').forEach((b) => b.setAttribute('aria-checked', String(b === cat)));
-      form.querySelector('[data-error-for="categoryId"]').textContent = '';
-      return;
-    }
     const day = e.target.closest('[data-day]');
     if (day) dateInput.value = shiftDate(todayLocal(), Number(day.dataset.day));
   });
@@ -154,6 +209,10 @@ export function bindQuickForm(root, categories, groups) {
   return {
     destroy() {
       memoSuggest.destroy();
+    },
+    /** 日付が変わった時：前の「今日」のままなら新しい今日にする（自分で選んだ日付は残す） */
+    changeDay(from, to) {
+      if (dateInput.value === from) dateInput.value = to;
     },
   };
 }
@@ -221,28 +280,22 @@ export async function openTransactionSheet(id = null, defaults = {}) {
 
   const form = sheet.el.querySelector('form');
   bindErrorClear(form);
-  const pad = bindCalcField(sheet.el, 'amount');
+  let memoSuggest = null;
+  const pad = bindCalcField(sheet.el, 'amount', { onChange: () => memoSuggest?.update() });
   const typeInput = form.elements.namedItem('type');
   const catInput = form.elements.namedItem('categoryId');
   const dateInput = form.elements.namedItem('date');
   // 収入（固定収入から入った記録）はカテゴリを持たない
   const catsEl = form.querySelector('[data-cats]');
-  const memoSuggest = bindSuggest(form.elements.namedItem('memo'), () => recentMemos());
   const reserveInput = form.elements.namedItem('reserve');
   if (reserveInput) reserveInput.checked = !!row?.reserve;
   bindReserveCheck(form).catch((e) => console.error(e));
 
   // 並べ替えはしない（設定で並べた順のまま出す）
   if (catsEl) catsEl.innerHTML = chipsHtml(categories, groups, catInput?.value ?? '');
+  memoSuggest = bindMemoAndCategory(form, { categories, getAmount: () => Number(pad.value) || 0 });
 
   form.addEventListener('click', (e) => {
-    const cat = e.target.closest('[data-cat]');
-    if (cat) {
-      catInput.value = cat.dataset.cat;
-      catsEl.querySelectorAll('[data-cat]').forEach((b) => b.setAttribute('aria-checked', String(b === cat)));
-      form.querySelector('[data-error-for="categoryId"]').textContent = '';
-      return;
-    }
     const day = e.target.closest('[data-day]');
     if (day) dateInput.value = shiftDate(todayLocal(), Number(day.dataset.day));
   });

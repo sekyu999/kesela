@@ -118,6 +118,8 @@ const RULES = {
                 ? 'everyMonths'
                 : !isBoolOrNone(r.spread)
                   ? 'spread'
+                  : !(r.skipMonths === undefined || (Array.isArray(r.skipMonths) && r.skipMonths.every(isStr)))
+                    ? 'skipMonths'
                   : !(r.samples === undefined || (r.samples && typeof r.samples === 'object'))
                     ? 'samples'
                     : !isMonth(r.startMonth)

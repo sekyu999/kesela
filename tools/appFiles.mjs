@@ -1,5 +1,6 @@
 // オフラインでも開けるように Service Worker が最初に保存するファイルの一覧
-import { readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,4 +30,11 @@ export function appFiles() {
       .filter((p) => re.test(p))
   ).sort();
   return ['./', 'index.html', 'manifest.webmanifest', ...files];
+}
+
+/** 全ファイルの中身から作る印。1文字でも変わると変わるので、版の上げ忘れでも新しいファイルが届く */
+export function appHash() {
+  const h = createHash('sha256');
+  for (const f of appFiles().filter((x) => x !== './')) h.update(f).update(readFileSync(join(ROOT, f)));
+  return h.digest('hex').slice(0, 8);
 }

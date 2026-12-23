@@ -6,6 +6,15 @@ import { META } from './metaRepo.js';
 /** 同期しない時のデータベースから引き継ぐ設定（端末ごとの物は引き継がない） */
 const CARRY_META = [META.profile, META.note, META.lastBackupAt, META.savingsGoal, META.reserve, META.fixedGeneratedMonth];
 
+/** 起動時の取り込み（終わるまで待ちたい処理が使う） */
+let firstPull = Promise.resolve();
+const PULL_WAIT_MS = 8000;
+
+/** 起動時の取り込みが終わるのを待つ（つながらない時も、長くは待たない） */
+export function whenSynced() {
+  return Promise.race([firstPull, new Promise((r) => setTimeout(r, PULL_WAIT_MS))]);
+}
+
 /**
  * ログインした後、最初に1回呼ぶ。クラウドの最新を取り込んでから：
  *   クラウドにデータがある（2台目以降） → そのまま使う
@@ -15,8 +24,16 @@ const CARRY_META = [META.profile, META.note, META.lastBackupAt, META.savingsGoal
  */
 export async function prepareCloudData() {
   if (!SYNC) return 'cloud';
+  const pull = db.cloud.sync({ wait: true, purpose: 'pull' });
+  // この端末にデータがあれば、取り込みを待たずに開く（取り込みは裏で続き、終わると画面が自動で変わる）。
+  // データの版が上がった直後だけは、古い内容でクラウドを上書きしないように待つ
+  const version = (await db.meta.get('schemaVersion'))?.value ?? 0;
+  if (version >= SCHEMA_VERSION && (await db.categories.count()) && (await db.expenseCategories.count())) {
+    firstPull = pull.catch((e) => console.warn('[sync] pull failed', e)); // i18n-ignore
+    return 'cloud';
+  }
   try {
-    await db.cloud.sync({ wait: true, purpose: 'pull' });
+    await pull;
   } catch (e) {
     console.warn('[sync] pull failed', e); // i18n-ignore
     // つながらない時は何もしない（空のまま初期カテゴリを入れると、つながった後に二重になるため）

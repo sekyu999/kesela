@@ -25,24 +25,29 @@ export function pickSuggestions(items, text, max = SUGGEST_MAX) {
 /**
  * 入力欄の下に候補を出す。
  * @param {HTMLInputElement|HTMLTextAreaElement} input
- * @param {() => Array<string>|Promise<Array<string>>} getItems 候補のもとを返す関数
+ * @param {() => Array|Promise<Array>} getItems 候補のもとを返す関数
+ * @param {{ pick?: (items:Array, text:string) => string[], box?: HTMLElement, onPick?: (value:string) => void, idle?: boolean }} [opts]
+ *   pick … 候補の選び方（既定は文字の一致）／ box … 候補を出す場所（既定は入力欄のすぐ下）／ onPick … 候補を押した後に呼ぶ
+ *   idle … 入力欄が空の間は、触っていなくても候補を出す
  * @returns {{ refresh: () => void, destroy: () => void }}
  */
-export function bindSuggest(input, getItems) {
-  if (!input) return { refresh() {}, destroy() {} };
+export function bindSuggest(input, getItems, { pick = pickSuggestions, box: place = null, onPick, idle = false } = {}) {
+  if (!input) return { refresh() {}, update() {}, destroy() {} };
   input.setAttribute('autocomplete', 'off');
   input.removeAttribute('list');
 
   const box = document.createElement('div');
   box.className = 'suggest';
   box.hidden = true;
-  input.insertAdjacentElement('afterend', box);
+  if (place) place.append(box);
+  else input.insertAdjacentElement('afterend', box);
 
   let items = [];
   let open = false;
+  let composing = false;
 
   function paint() {
-    const list = open ? pickSuggestions(items, input.value) : [];
+    const list = open || (idle && !input.value.trim()) ? pick(items, input.value) : [];
     box.innerHTML = list.map((x) => `<button type="button" class="suggest-item" data-suggest="${esc(x)}">${esc(x)}</button>`).join('');
     box.hidden = !list.length;
   }
@@ -61,6 +66,7 @@ export function bindSuggest(input, getItems) {
     open = true;
     paint();
   };
+  const onCompose = (e) => (composing = e.type !== 'compositionend');
   const onFocus = () => {
     open = true;
     paint();
@@ -76,26 +82,41 @@ export function bindSuggest(input, getItems) {
   input.addEventListener('input', onInput);
   input.addEventListener('focus', onFocus);
   input.addEventListener('blur', onBlur);
+  input.addEventListener('compositionstart', onCompose);
+  input.addEventListener('compositionend', onCompose);
   // 押した時に入力欄のフォーカスを外さない
   box.addEventListener('mousedown', (e) => e.preventDefault());
   box.addEventListener('click', (e) => {
     const b = e.target.closest('[data-suggest]');
     if (!b) return;
-    input.value = b.dataset.suggest;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    open = false;
-    paint();
-    input.focus();
+    const value = b.dataset.suggest;
+    const converting = composing;
+    // 変換の途中で押した時は、先に変換を終わらせる（終わらせないと、打ちかけの文字が後ろに残る）
+    if (converting) input.blur();
+    const fill = () => {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      open = false;
+      paint();
+    };
+    fill();
+    if (converting) setTimeout(() => input.value !== value && fill(), 0);
+    else if (document.activeElement === input) input.focus();
+    onPick?.(value);
   });
 
   load();
 
   return {
     refresh: load,
+    /** ほかの欄が変わった時に、候補を選び直す */
+    update: paint,
     destroy() {
       input.removeEventListener('input', onInput);
       input.removeEventListener('focus', onFocus);
       input.removeEventListener('blur', onBlur);
+      input.removeEventListener('compositionstart', onCompose);
+      input.removeEventListener('compositionend', onCompose);
       box.remove();
     },
   };

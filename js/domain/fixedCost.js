@@ -81,6 +81,7 @@ export function spreadLabel(fc) {
  * 隔月などは「いつから」の月から数えて、間隔の倍数の月だけ有効にする
  */
 export function isActiveIn(fc, month) {
+  if (fc.skipMonths?.includes(month)) return false; // その月の記録を自分で消した
   if (fc.startMonth && month < fc.startMonth) return false;
   if (fc.endMonth && month > fc.endMonth) return false;
   const every = cycleOf(fc);
@@ -103,6 +104,11 @@ export function dateInMonth(month, dayOfMonth) {
 /** 固定費から作る取引の ID（同じ固定費・同じ月なら必ず同じ） */
 export function fixedRowId(fixedCostId, month) {
   return `fx-${month}-${fixedCostId}`;
+}
+
+/** 固定費から作った記録の ID から、何月分かを取り出す（それ以外の記録は null） */
+export function fixedRowMonth(id) {
+  return /^fx-(\d{4}-\d{2})-/.exec(String(id ?? ''))?.[1] ?? null;
 }
 
 /**

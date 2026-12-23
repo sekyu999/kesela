@@ -1,7 +1,7 @@
 // 固定費の読み書きと、毎月の自動計上
 import { db } from './db.js';
 import { newId, nowIso } from '../lib/util.js';
-import { validateFixedCostInput, rowsToCreate, monthsToGenerate, futureMonths, fixedRowId } from '../domain/fixedCost.js';
+import { validateFixedCostInput, rowsToCreate, monthsToGenerate, futureMonths, fixedRowId, monthlyAmount } from '../domain/fixedCost.js';
 import { monthRange } from '../domain/kakeibo.js';
 import { thisMonth } from '../domain/plans.js';
 import { getMeta, setMeta, META } from './metaRepo.js';
@@ -22,7 +22,7 @@ export async function saveFixedCost(id, raw) {
   if (!r.ok) throw new ValidationError(r.errors);
   const now = nowIso();
   const old = id ? await db.fixedCosts.get(id) : null;
-  const row = { id: id ?? newId(), ...r.value, createdAt: old?.createdAt ?? now, updatedAt: now };
+  const row = { id: id ?? newId(), ...r.value, skipMonths: old?.skipMonths ?? [], createdAt: old?.createdAt ?? now, updatedAt: now };
   await db.fixedCosts.put(row);
   // 先の月の分は作り直す（過ぎた月と今月は事実として残す）
   await clearFutureRows(row.id);
@@ -65,6 +65,7 @@ export async function countGeneratedRows(fixedCostId) {
 export async function deleteFixedCost(id, alsoRows) {
   const after = monthRange(thisMonth()).to;
   await db.transaction('rw', db.fixedCosts, db.transactions, async () => {
+    const name = (await db.fixedCosts.get(id))?.name ?? '';
     if (alsoRows) await db.transactions.where('fixedCostId').equals(id).delete();
     else {
       // 先の月の分はまだ起きていないので消す。過ぎた月と今月は事実として残す
@@ -73,7 +74,12 @@ export async function deleteFixedCost(id, alsoRows) {
         .equals(id)
         .filter((r) => String(r.date ?? '') > after)
         .delete();
-      await db.transactions.where('fixedCostId').equals(id).modify({ fixedCostId: null, source: 'manual' });
+      await db.transactions.where('fixedCostId').equals(id).modify((r) => {
+          // 固定費が消えると何の支払いか分からなくなるので、名前をメモに残す
+          r.memo = [name, r.memo].filter(Boolean).join(' ').slice(0, 200);
+          r.fixedCostId = null;
+          r.source = 'manual';
+        });
     }
     await db.fixedCosts.delete(id);
   });
@@ -81,12 +87,20 @@ export async function deleteFixedCost(id, alsoRows) {
 
 /** 今月分の記録を、今の固定費の金額に合わせ直す（「今月分にも反映する」ボタン） */
 export async function applyToMonth(fixedCostId, month) {
-  const fc = await db.fixedCosts.get(fixedCostId);
-  if (!fc) return;
-  const id = fixedRowId(fixedCostId, month);
-  const row = await db.transactions.get(id);
-  if (!row) return;
-  await db.transactions.update(id, { amount: Number(fc.amount) || 0, updatedAt: nowIso() });
+  await db.transaction('rw', db.fixedCosts, db.transactions, async () => {
+    const fc = await db.fixedCosts.get(fixedCostId);
+    if (!fc) return;
+    const id = fixedRowId(fixedCostId, month);
+    if (await db.transactions.get(id)) {
+      await db.transactions.update(id, { amount: monthlyAmount(fc), updatedAt: nowIso() });
+      return;
+    }
+    // その月の記録を消していた時は、入れ直す
+    if (!fc.skipMonths?.includes(month)) return;
+    const skipMonths = fc.skipMonths.filter((m) => m !== month);
+    await db.fixedCosts.update(fixedCostId, { skipMonths });
+    await db.transactions.bulkPut(rowsToCreate([{ ...fc, skipMonths }], [], month, nowIso()));
+  });
 }
 
 /**
@@ -108,7 +122,8 @@ export async function generateFixedRows(untilMonth = null) {
   const months = [...new Set([...monthsToGenerate(last, now), now, ...futureMonths(now, untilMonth)])].sort();
   const createdAt = nowIso();
 
-  const made = await db.transaction('rw', db.transactions, async () => {
+  const made = await db.transaction('rw', db.fixedCosts, db.transactions, async () => {
+    const latest = await db.fixedCosts.toArray(); // 待っている間に消した月を、作り直さないように読み直す
     // 全部の月をまとめて1回だけ読む
     const existing = await db.transactions
       .where('date')
@@ -117,7 +132,7 @@ export async function generateFixedRows(untilMonth = null) {
     const byMonth = new Map(months.map((m) => [m, []]));
     for (const r of existing) byMonth.get(String(r.date).slice(0, 7))?.push(r);
 
-    const rows = months.flatMap((m) => rowsToCreate(fixedCosts, byMonth.get(m) ?? [], m, createdAt));
+    const rows = months.flatMap((m) => rowsToCreate(latest, byMonth.get(m) ?? [], m, createdAt));
     if (!rows.length) return 0;
     // 同じ ID がすでにあれば作らない（別の端末が先に作っていた場合）
     const found = await db.transactions.bulkGet(rows.map((r) => r.id));

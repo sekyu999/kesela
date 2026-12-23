@@ -1,0 +1,8 @@
+data/kanji.json の漢字の読みは KANJIDIC2 から、常用漢字などの読みだけを抜き出してひらがなにした物です。
+
+KANJIDIC2 (c) Electronic Dictionary Research and Development Group (EDRDG)
+https://www.edrdg.org/wiki/index.php/KANJIDIC_Project
+Licensed under Creative Commons Attribution-ShareAlike 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+
+取り込み元（JSON への変換）：https://github.com/davidluzgouveia/kanji-data

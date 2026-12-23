@@ -978,6 +978,10 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .kb-free-head strong { font-size: calc(22px * var(--fs)); }
 .kb-free.is-over .kb-free-head strong { color: var(--danger); }
 .kb-bar { display: flex; height: 10px; margin: 8px 0 6px; border-radius: 5px; background: var(--accent-soft); overflow: hidden; }
+/* 今日の位置（帯の上下に少しはみ出す線） */
+.kb-free .kb-bar { position: relative; overflow: visible; }
+.kb-free .kb-bar-used { border-radius: 5px; }
+.kb-bar-today { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); box-shadow: 0 0 0 1.5px var(--surface); }
 .kb-bar-used { background: var(--accent); }
 .kb-bar-used.is-over { background: var(--danger); }
 .kb-bar-goal { background: var(--warn-bar); }
@@ -1133,6 +1137,27 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .quick-form .btn-small { min-height: 40px; }
 .quick-form .quick-save { min-height: 48px; margin-top: 12px; }
 .quick-form .field-error:empty { display: none; }
+/* メモの候補と「予備費」を1行に。候補が出ても下のボタンが動かないよう、高さは先に取っておく */
+.quick-extra { display: flex; align-items: center; gap: 10px; min-height: 34px; margin-top: 6px; }
+.quick-suggest { flex: 1; min-width: 0; }
+.quick-suggest .suggest { flex-wrap: nowrap; margin-top: 0; overflow-x: auto; scrollbar-width: none; }
+.quick-suggest .suggest::-webkit-scrollbar { display: none; }
+.quick-suggest .suggest-item { flex: none; }
+.quick-extra .kb-reserve-check { flex: none; margin-top: 0; }
+.quick-form .quick-extra + .quick-save { margin-top: 6px; }
+/* 背の低い画面（iPhone SE など）でも、記録するボタンまで1画面に収める */
+@media (max-height: 700px) {
+  .quick-form .calc-key { min-height: 32px; }
+  .quick-form .calc-pad { gap: 4px; }
+  .quick-form .calc-input { min-height: 40px; height: 40px; }
+  .quick-form .chip-grid { margin-top: 7px; }
+  .quick-form .chip-cat { min-height: 28px; }
+  .quick-form .quick-row { margin-top: 6px; }
+  .quick-form .quick-row .input { height: 38px; min-height: 38px; }
+  .quick-extra { min-height: 28px; margin-top: 4px; }
+  .quick-extra .suggest-item, .quick-extra .check-row { min-height: 28px; }
+  .quick-form .quick-extra + .quick-save { min-height: 42px; margin-top: 4px; }
+}
 
 /* 年平均を出す画面 */
 .avg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; margin-top: 12px; }

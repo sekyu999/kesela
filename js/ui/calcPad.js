@@ -7,7 +7,7 @@
 //   body に calcFieldHtml({ name:'amount', label:'金額' }) を入れる
 //   シートを開いたあと const pad = bindCalcField(sheet.el, 'amount')
 //   pad.reset('') で空にする（「保存して続けて入力」用）
-import { initCalc, applyKey, calcDisplay, calcExpression, calcNumber } from '../domain/calc.js';
+import { initCalc, applyKey, calcDisplay, calcExpression, calcResult } from '../domain/calc.js';
 import { esc } from '../lib/util.js';
 import { t } from '../lib/i18n.js';
 
@@ -65,7 +65,7 @@ export function bindCalcField(root, name = 'amount', opts = {}) {
     input.value = calcDisplay(state);
     expr.textContent = calcExpression(state);
     input.dispatchEvent(new Event('input', { bubbles: true })); // エラー表示を消すため
-    opts.onChange?.(calcNumber(state));
+    opts.onChange?.(Number(calcResult(state)) || 0);
   };
   paint();
 
@@ -91,7 +91,7 @@ export function bindCalcField(root, name = 'amount', opts = {}) {
 
   return {
     get value() {
-      return calcDisplay(state);
+      return calcResult(state); // ＝を押していなくても、計算した後の金額を渡す
     },
     reset(v = '') {
       state = initCalc(v);

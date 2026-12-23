@@ -176,9 +176,18 @@ async function start() {
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController || reloaded) return;
       reloaded = true;
-      location.reload();
+      // 書きかけの内容が消えないように、入力中なら画面を離れる時まで待つ
+      if (!isEditing()) location.reload();
+      else document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && location.reload(), { once: true });
     });
   }
+}
+
+/** 何か入力しているところか（シートを開いている・欄に触っている・かんたん入力に金額かメモがある） */
+function isEditing() {
+  if (document.querySelector('dialog.sheet[open]')) return true;
+  if (document.activeElement?.matches('input, textarea, select, [contenteditable]')) return true;
+  return [...document.querySelectorAll('.quick-form [name="amount"], .quick-form [name="memo"]')].some((x) => x.value);
 }
 
 /** 同期中、ログインを待っている・できなかった時の画面 */

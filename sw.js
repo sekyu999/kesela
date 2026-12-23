@@ -1,9 +1,10 @@
 // オフライン対応（Service Worker）
-// 方針：ネットにつながる時は常に最新のファイルを取り、つながらない時だけ保存済みのものを使う。
-// そのため、ファイルを更新したときにキャッシュが原因で古い画面が出る、ということが起きにくい。
+// 方針：保存済みのファイルをすぐ使う。通信を待たないので、電波が弱くてもオフラインでもすぐ開く。
+// 新しい版は、開いた後に裏でまとめて取り直し、全部そろってから切り替える（js/app.js が読み込み直す）。
+// 途中で失敗したりエラーが返ったりした時は切り替わらないので、壊れた画面が保存されることはない。
 
-// 版は node tools/release.mjs <版> で js/lib/version.js と一緒に上げる（APP_FILES もそのコマンドで作り直す）
-const CACHE = 'kesela-1.27.0';
+// 版と、ファイルの中身から作る印（- の後ろ）は node tools/release.mjs <版> で入れる（APP_FILES もそのコマンドで作り直す）
+const CACHE = 'kesela-1.28.0-2f50f0e5';
 
 // オフラインでも開けるように最初に保存しておくファイル
 const APP_FILES = [
@@ -13,6 +14,7 @@ const APP_FILES = [
   'css/base.css',
   'css/components.css',
   'data/foods.json',
+  'data/kanji.json',
   'icons/a/apple-touch-icon.png',
   'icons/a/favicon-16.png',
   'icons/a/favicon-32.png',
@@ -42,6 +44,7 @@ const APP_FILES = [
   'js/data/fixedCostRepo.js',
   'js/data/foodDb.js',
   'js/data/groupRepo.js',
+  'js/data/kanjiReadings.js',
   'js/data/metaRepo.js',
   'js/data/noteRepo.js',
   'js/data/planRepo.js',
@@ -64,6 +67,7 @@ const APP_FILES = [
   'js/domain/fixedCost.js',
   'js/domain/groups.js',
   'js/domain/kakeibo.js',
+  'js/domain/memoPredict.js',
   'js/domain/note.js',
   'js/domain/nutrition.js',
   'js/domain/plans.js',
@@ -149,15 +153,13 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
 
-  event.respondWith(
-    // cache: 'no-cache' … ブラウザ自身のキャッシュ（GitHub Pages は10分）を使わず、毎回サーバーに新しいか確認する。
-    // 変わっていなければ中身は送られてこないので、通信量はほとんど増えない
-    fetch(req, { cache: 'no-cache' })
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy));
-        return res;
-      })
-      .catch(() => caches.match(req, { ignoreSearch: true }))
-  );
+  // 手元での開発中は、いつも最新のファイルを使う
+  const dev = ['localhost', '127.0.0.1'].includes(location.hostname);
+  event.respondWith(dev ? fetch(req).catch(() => cached(req)) : cached(req).then((hit) => hit ?? fetch(req)));
 });
+
+/** 今の版の保存済みファイル（なければ undefined） */
+async function cached(req) {
+  const cache = await caches.open(CACHE);
+  return cache.match(req, { ignoreSearch: true });
+}

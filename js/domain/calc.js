@@ -36,6 +36,15 @@ export function calcExpression(state) {
   return `${state.acc.toLocaleString('en-US')} ${state.op}`;
 }
 
+/**
+ * 記録に使う金額（文字）。＝を押していない途中の式は計算してから返す。
+ * 「1,280 ＋」のように次の数字をまだ打っていない時は、演算子を無視する
+ */
+export function calcResult(state) {
+  if (state.op == null || state.just) return state.cur;
+  return applyKey(state, '=').cur;
+}
+
 /** 今の値（数値）。空なら 0 */
 export function calcNumber(state) {
   return state.cur === '' ? 0 : Number(state.cur);

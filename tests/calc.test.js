@@ -1,7 +1,7 @@
 // 金額入力の電卓
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initCalc, applyKey, calcDisplay, calcExpression } from '../js/domain/calc.js';
+import { initCalc, applyKey, calcDisplay, calcExpression, calcResult } from '../js/domain/calc.js';
 
 const press = (keys, start = '') => keys.split(' ').reduce((s, k) => applyKey(s, k), initCalc(start));
 
@@ -57,4 +57,12 @@ test('途中式は計算中だけ出る', () => {
   assert.equal(calcExpression(press('1 2 8 0 +')), '1,280 +');
   assert.equal(calcExpression(press('1 2 8 0')), '');
   assert.equal(calcExpression(press('1 + 2 =')), '');
+});
+
+test('＝を押さずに記録しても、計算した後の金額になる', () => {
+  const press = (keys) => keys.reduce(applyKey, initCalc(''));
+  assert.equal(calcResult(press(['1', '2', '8', '0', '+', '5', '00'])), '1780');
+  assert.equal(calcResult(press(['1', '2', '8', '0', '+'])), '1280');
+  assert.equal(calcResult(press(['5', '00'])), '500');
+  assert.equal(calcResult(press(['5', '÷', '0'])), '');
 });

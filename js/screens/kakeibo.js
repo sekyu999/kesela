@@ -10,6 +10,7 @@ import { toast } from '../ui/toast.js';
 import { listByMonth, listBetween, listReserveRows } from '../data/transactionRepo.js';
 import { listExpenseCategories, listExpenseGroups } from '../data/expenseCategoryRepo.js';
 import { listFixedCosts, generateFixedRows } from '../data/fixedCostRepo.js';
+import { whenSynced } from '../data/sync.js';
 import { getMeta, META } from '../data/metaRepo.js';
 import { summarize, byCategory, monthOf, resolveSavingsGoal, reserveState, lastMonths, monthlyTotals, expenseCategoryName } from '../domain/kakeibo.js';
 import { fixedGroup, donutSegments, segmentPath, segmentLabel, DONUT, FIXED_KEY } from '../domain/donut.js';
@@ -35,6 +36,20 @@ const SEGMENTS = [
 /** 画面を離れても覚えておく。開いた時はいちばん左の「記録」から */
 let segment = SEGMENTS[0].key;
 let viewMonth = null;
+/** 最後に確かめた今日の日付（開いたまま日付が変わったことに気づくため） */
+let knownToday = todayLocal();
+/** 記録タブのかんたん入力（表示中だけ） */
+let quick = null;
+
+/** 日付が変わっていたら、見ている月とかんたん入力の日付を今日に合わせる */
+function catchUpToday() {
+  const today = todayLocal();
+  if (today === knownToday) return false;
+  if (viewMonth === monthOf(knownToday)) viewMonth = monthOf(today);
+  quick?.changeDay(knownToday, today);
+  knownToday = today;
+  return true;
+}
 
 /** 下のタブで「家計」をもう一度押した時は、いちばん左のセグメントに戻す */
 export function resetSegment() {
@@ -43,6 +58,7 @@ export function resetSegment() {
 }
 
 export function mount(el) {
+  catchUpToday();
   viewMonth ??= thisMonth();
   el.innerHTML = `
     <div class="tab-seg">
@@ -79,10 +95,25 @@ export function mount(el) {
   });
 
   // 固定費を記録に起こす（足した直後・月が変わった時に入る。何度呼んでも増えない）
-  generateFixedRows().catch((e) => console.error(e));
+  // 同期中は、クラウドの最新を取り込んでから（ほかの端末で直した分を上書きしないように）
+  const generate = () => whenSynced().then(() => generateFixedRows()).catch((e) => console.error(e));
+  generate();
 
   show();
-  return () => stop?.();
+
+  // 開いたまま日付が変わった時（戻ってきた時と、1分ごとに確かめる）
+  const onDay = () => {
+    if (document.visibilityState !== 'visible' || !catchUpToday()) return;
+    generate();
+    if (segment !== 'input') show(); // 記録タブは、書きかけの内容を消さない
+  };
+  document.addEventListener('visibilitychange', onDay);
+  const timer = setInterval(onDay, 60 * 1000);
+  return () => {
+    document.removeEventListener('visibilitychange', onDay);
+    clearInterval(timer);
+    stop?.();
+  };
 }
 
 // ===================== 月の切り替え =====================
@@ -107,7 +138,7 @@ function bindMonthNav(el, onChange) {
     if (!btn) return;
     viewMonth = btn.dataset.move === 'now' ? thisMonth() : addMonths(viewMonth, Number(btn.dataset.move));
     // 先の月を開いた時は、その月の固定費もその場で記録に起こす
-    if (viewMonth > thisMonth()) generateFixedRows(viewMonth).catch((e) => console.error(e));
+    if (viewMonth > thisMonth()) whenSynced().then(() => generateFixedRows(viewMonth)).catch((e) => console.error(e));
     onChange();
   });
 }
@@ -116,7 +147,6 @@ function bindMonthNav(el, onChange) {
 
 function mountInput(el) {
   let catKey = null;
-  let quick = null;
 
   el.innerHTML = `<div class="kb-quick" data-quick></div>`;
   const quickEl = el.querySelector('[data-quick]');
@@ -125,7 +155,7 @@ function mountInput(el) {
     if (e.target.closest('[data-cat-edit-all]')) openCategoryList();
   });
 
-  return watch(
+  const stop = watch(
     () => Promise.all([listExpenseCategories(), listExpenseGroups()]),
     ([categories, groups]) => {
       // カテゴリの一覧が変わった時だけ作り直す（書いている途中を消さないため）
@@ -137,6 +167,11 @@ function mountInput(el) {
       quick = bindQuickForm(quickEl, categories, groups);
     }
   );
+  return () => {
+    stop();
+    quick?.destroy();
+    quick = null;
+  };
 }
 
 // ===================== ② 今月（まとめ） =====================
@@ -243,10 +278,13 @@ function freeHtml(s) {
   // 入れてしまうと月初から帯がほぼ埋まってしまう
   const total = Math.max(s.variable + Math.max(s.free, 0), 1);
   const pct = (n) => `${Math.max(0, Math.min(100, (n / total) * 100))}%`;
+  // 今日の位置の線：帯がこれより右なら、使うペースが速い
+  const [y, m, d] = todayLocal().split('-').map(Number);
+  const mark = viewMonth === thisMonth() ? `<i class="kb-bar-today" style="left:${((d / new Date(y, m, 0).getDate()) * 100).toFixed(1)}%"></i>` : '';
   return `<div class="kb-free ${s.free < 0 ? 'is-over' : ''}">
     <div class="kb-free-head"><span>${t('自由に使えるお金')}</span><strong>${money(s.free)}</strong></div>
     <div class="kb-bar" role="img" aria-label="${esc(t('固定費を除いた支出{used}、残り{left}', { used: money(s.variable), left: money(Math.max(s.free, 0)) }))}">
-      <span class="kb-bar-used ${s.free < 0 ? 'is-over' : ''}" style="width:${s.free < 0 ? '100%' : pct(s.variable)}"></span>
+      <span class="kb-bar-used ${s.free < 0 ? 'is-over' : ''}" style="width:${s.free < 0 ? '100%' : pct(s.variable)}"></span>${mark}
     </div>
   </div>`;
 }
@@ -513,7 +551,7 @@ function mountCalendar(el) {
     for (const r of rows) {
       const d = Number(r.date.slice(8, 10));
       const cur = perDay.get(d) ?? { expense: 0, income: 0 };
-      cur[r.type] += Number(r.amount) || 0;
+      if (!r.reserve) cur[r.type] += Number(r.amount) || 0; // 予備費は「今月」の支出と同じく入れない
       perDay.set(d, cur);
     }
     const max = Math.max(1, ...[...perDay.values()].map((v) => v.expense));
@@ -573,7 +611,7 @@ function dayListHtml(rows, sourceOf) {
   return [...days.entries()]
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([date, list]) => {
-      const total = list.reduce((s, r) => s + (r.type === 'expense' ? Number(r.amount) || 0 : 0), 0);
+      const total = list.reduce((s, r) => s + (r.type === 'expense' && !r.reserve ? Number(r.amount) || 0 : 0), 0);
       return `<section class="kb-day">
         <h3 class="section-title kb-day-head"><span>${dateShort(date)}</span><span>${money(total)}</span></h3>
         <ul class="list compact-list">${list.map((r) => dayRowHtml(r, sourceOf)).join('')}</ul>
