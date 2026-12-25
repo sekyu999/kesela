@@ -12,7 +12,7 @@ import { listExpenseCategories, listExpenseGroups } from '../data/expenseCategor
 import { listFixedCosts, generateFixedRows } from '../data/fixedCostRepo.js';
 import { whenSynced } from '../data/sync.js';
 import { getMeta, META } from '../data/metaRepo.js';
-import { summarize, byCategory, monthOf, resolveSavingsGoal, reserveState, lastMonths, monthlyTotals, expenseCategoryName } from '../domain/kakeibo.js';
+import { summarize, byCategory, monthOf, resolveSavingsGoal, reserveState, reserveDays, lastMonths, monthlyTotals, expenseCategoryName } from '../domain/kakeibo.js';
 import { fixedGroup, donutSegments, segmentPath, segmentLabel, DONUT, FIXED_KEY } from '../domain/donut.js';
 import { thisMonth, addMonths } from '../domain/plans.js';
 import { weekDays, weekStart } from '../ui/weekStart.js';
@@ -266,7 +266,7 @@ function mountMonth(el) {
   return () => stop?.();
 }
 
-/** 「自由に使えるお金」。収入・貯金目標が未設定の時は、設定するボタンを出す */
+/** 「予算」（収入 − 支出 − 貯金目標の残り）。収入・貯金目標が未設定の時は、設定するボタンを出す */
 function freeHtml(s) {
   if (!s.hasIncome) {
     return `<button type="button" class="btn btn-block btn-small kb-setup" data-action="fixed">${t('固定収入を登録')}</button>`;
@@ -282,7 +282,7 @@ function freeHtml(s) {
   const [y, m, d] = todayLocal().split('-').map(Number);
   const mark = viewMonth === thisMonth() ? `<i class="kb-bar-today" style="left:${((d / new Date(y, m, 0).getDate()) * 100).toFixed(1)}%"></i>` : '';
   return `<div class="kb-free ${s.free < 0 ? 'is-over' : ''}">
-    <div class="kb-free-head"><span>${t('自由に使えるお金')}</span><strong>${money(s.free)}</strong></div>
+    <div class="kb-free-head"><span>${t('予算')}</span><strong>${money(s.free)}</strong></div>
     <div class="kb-bar" role="img" aria-label="${esc(t('固定費を除いた支出{used}、残り{left}', { used: money(s.variable), left: money(Math.max(s.free, 0)) }))}">
       <span class="kb-bar-used ${s.free < 0 ? 'is-over' : ''}" style="width:${s.free < 0 ? '100%' : pct(s.variable)}"></span>${mark}
     </div>
@@ -292,21 +292,26 @@ function freeHtml(s) {
 /**
  * 予備費：ふだんの家計とは別に使ってよいお金。
  * 「4か月に10万円」なら、その4か月の間は月が変わっても同じ枠・同じ記録を出す。
+ * 帯は「予算」と同じ見方：使った分だけ伸び、今日の位置に線を引く（線より右なら使うペースが速い）。
  * 未設定なら設定のボタンだけ出す
  */
 function reserveHtml(rs, sourceOf) {
   if (!rs) {
     return `<button type="button" class="btn btn-block" data-action="reserve">${t('予備費を設定')}</button>`;
   }
+  const days = reserveDays(rs, todayLocal());
+  const mark = days ? `<i class="kb-bar-today" style="left:${((days.day / days.totalDays) * 100).toFixed(1)}%"></i>` : '';
   return `<section class="card kb-reserve ${rs.over ? 'is-over' : ''}">
     <div class="kb-free-head">
       <span>${t('予備費')}<button type="button" class="stat-edit" data-action="reserve" aria-label="${esc(t('予備費を編集'))}">${PEN_ICON}</button></span>
       <strong>${money(rs.balance)}<small class="kb-per">${t('/{target}', { target: money(rs.target) })}</small></strong>
     </div>
-    <div class="kb-bar" role="img" aria-label="${esc(t('予備費の残り {balance}（枠 {target}）', { balance: money(rs.balance), target: money(rs.target) }))}">
-      <span class="kb-bar-goal" style="width:${Math.max(0, Math.min(100, (rs.balance / Math.max(rs.target, 1)) * 100))}%"></span>
+    <div class="kb-bar" role="img" aria-label="${esc(t('予備費から使った{used}、残り{left}', { used: money(rs.spent), left: money(Math.max(rs.balance, 0)) }))}">
+      <span class="kb-bar-used ${rs.over ? 'is-over' : ''}" style="width:${Math.min(100, (rs.spent / Math.max(rs.target, 1)) * 100)}%"></span>${mark}
     </div>
-    <p class="note">${t('{from}〜{to}', { from: monthText(rs.from, null), to: monthText(rs.to, null) })}</p>
+    <p class="note kb-reserve-foot"><span>${t('{from}〜{to}', { from: monthText(rs.from, null), to: monthText(rs.to, null) })}</span>${
+      days ? `<strong>${t('あと{n}日', { n: days.daysLeft })}</strong>` : ''
+    }</p>
     ${
       rs.rows.length
         ? `<ul class="list compact-list">${rs.rows

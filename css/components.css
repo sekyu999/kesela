@@ -979,12 +979,11 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .kb-free.is-over .kb-free-head strong { color: var(--danger); }
 .kb-bar { display: flex; height: 10px; margin: 8px 0 6px; border-radius: 5px; background: var(--accent-soft); overflow: hidden; }
 /* 今日の位置（帯の上下に少しはみ出す線） */
-.kb-free .kb-bar { position: relative; overflow: visible; }
-.kb-free .kb-bar-used { border-radius: 5px; }
+.kb-free .kb-bar, .kb-reserve .kb-bar { position: relative; overflow: visible; }
+.kb-free .kb-bar-used, .kb-reserve .kb-bar-used { border-radius: 5px; }
 .kb-bar-today { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); box-shadow: 0 0 0 1.5px var(--surface); }
 .kb-bar-used { background: var(--accent); }
 .kb-bar-used.is-over { background: var(--danger); }
-.kb-bar-goal { background: var(--warn-bar); }
 .kb-free-note { font-size: var(--fz-sub); color: var(--text-sub); }
 .kb-setup { margin-top: 12px; }
 
@@ -992,6 +991,8 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .kb-reserve .kb-free-head { margin-bottom: 2px; }
 .kb-reserve .kb-free-head strong { font-size: calc(18px * var(--fs)); }
 .kb-reserve .kb-per { margin-left: 2px; font-size: var(--fz-sub); color: var(--text-sub); font-weight: 500; }
+.kb-reserve-foot { display: flex; justify-content: space-between; gap: 10px; }
+.kb-reserve-foot strong { color: var(--text); white-space: nowrap; }
 .kb-reserve-btns { display: flex; gap: 8px; margin-top: 8px; }
 .kb-reserve.is-over .kb-free-head strong { color: var(--danger); }
 .kb-reserve-check { margin-top: 10px; }

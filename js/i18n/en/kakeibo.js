@@ -48,7 +48,6 @@ export default {
   'この月の記録はまだありません。': 'No records for this month yet.',
   '今月の収入がまだ記録されていません。給与を「固定収入」として登録すると、月初から使えるお金が分かります。':
     'No income recorded this month yet. Add your salary as a fixed income to see what you can spend from the start of the month.',
-  '貯金目標を決めると、今月自由に使えるお金が出せます。': 'Set a savings goal to see what you are free to spend this month.',
   '固定費 {n}件を今月の記録に入れました': 'Added {n} fixed cost(s) to this month',
   // 記録の入力
   '＋ 記録': '+ Record',
@@ -164,7 +163,6 @@ export default {
   '固定費・カテゴリ・貯金目標を設定': 'Set fixed costs, categories and savings goal',
   '固定費を除く {variable} ／ 固定費込み {total}': 'Excluding fixed {variable} / including fixed {total}',
   '収入 {income} − 使った {expense} − 貯金目標 {goal} ›': 'Income {income} − spent {expense} − savings goal {goal} ›',
-  '貯金目標を決めると、今月自由に使えるお金が出せます ›': 'Set a savings goal to see what you are free to spend ›',
   カテゴリを編集: 'Edit categories',
   '＋ 価格': '+ Price',
   買い物: 'Shopping',
@@ -205,16 +203,15 @@ export default {
     'Tap an item name to log its price by store. "+ Item" at the bottom right adds something you only want to compare prices for (snacks, eating out).',
   // 予備費（xか月にy円まで使ってよい枠）
   予備費の残り: 'Reserve left',
-  '予備費の残り {balance}（枠 {target}）': 'Reserve left {balance} (of {target})',
+  '予備費から使った{used}、残り{left}': 'Spent from the reserve {used}, {left} left',
+  'あと{n}日': '{n} days left',
   '今月増える枠 {add}': 'Added this month {add}',
   '・この月に使った額 {spent}': ' · spent this month {spent}',
-  'ふだんの家計とは別に使ってよいお金。記録に「予備費から出す」を付けると、支出・貯金額・自由に使えるお金には入らず、この枠から引かれます。':
-    'Money you may spend outside the usual budget. A record marked "from the reserve" is taken from this pool instead of counting as spending or savings.',
   期間: 'Period',
   使ってよい金額: 'Amount you may spend',
   '毎月 {amount} ずつ枠が増えます（たまる上限は {total}）': 'The pool grows by {amount} each month, up to {total}',
   '予備費から出す（支出・貯金額に入れない）': 'From the reserve (not counted as spending or savings)',
-  自由に使えるお金: 'Free to spend',
+  予算: 'Budget',
   予備費を編集: 'Edit the reserve',
   売り場を変えました: 'Changed the aisle',
   商品と価格を追加: 'Add an item and its price',

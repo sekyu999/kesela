@@ -15,6 +15,7 @@ import {
   normalizeReserve,
   reservePeriod,
   reserveState,
+  reserveDays,
   validateReserveInput,
   expenseCategoryName,
   fillCategoryColors,
@@ -173,6 +174,16 @@ test('期間の間は、月が変わっても同じ枠・同じ記録を出す',
   const jan = reserveState(RESERVE, rows, '2027-01');
   assert.equal(jan.spent, 5000);
   assert.equal(jan.rows.length, 1);
+});
+
+test('予備費の期間のあと何日は、今日を含めて末日まで数える', () => {
+  const p = reservePeriod(RESERVE, '2026-12'); // 9月〜12月 = 122日
+  assert.deepEqual(reserveDays(p, '2026-09-01'), { day: 1, totalDays: 122, daysLeft: 122 });
+  assert.deepEqual(reserveDays(p, '2026-12-25'), { day: 116, totalDays: 122, daysLeft: 7 });
+  assert.deepEqual(reserveDays(p, '2026-12-31'), { day: 122, totalDays: 122, daysLeft: 1 });
+  // 期間の外なら出さない
+  assert.equal(reserveDays(p, '2027-01-01'), null);
+  assert.equal(reserveDays(p, '2026-08-31'), null);
 });
 
 test('枠より使えば使いすぎが分かる', () => {

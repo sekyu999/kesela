@@ -140,7 +140,11 @@ function reserveNow(setting, transactions, month) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const daysLeft = Math.max(0, Math.round((end - today) / 86400000) + 1);
-  return { on: true, spent, balance: amount - spent, target: amount, daysLeft };
+  // 期間ぜんぶの日数と、今日が何日目か（帯の「今日の位置」に使う）
+  const [fy, fm] = from.split('-').map(Number);
+  const totalDays = Math.round((end - new Date(fy, fm - 1, 1)) / 86400000) + 1;
+  const day = totalDays - daysLeft + 1;
+  return { on: true, spent, balance: amount - spent, target: amount, daysLeft, day, totalDays };
 }
 
 async function loadMoney(key) {
@@ -165,8 +169,8 @@ async function loadMoney(key) {
   const metaOf = (key) => meta.find((m) => m.key === key)?.value;
   const goal = pickGoal(metaOf('savingsGoal'), month);
   const reserve = reserveNow(metaOf('reserve'), transactions, month);
-  // 貯金目標か予備費があれば「余り」を出す
-  // 予備費は家計とは別のお金なので、貯金額にも「あまり」にも関わらない
+  // 貯金目標か予備費があれば「予算」を出す
+  // 予備費は家計とは別のお金なので、貯金額にも「予算」にも関わらない
   const planned = goal > 0;
   const savings = income - expense;
 
@@ -245,7 +249,7 @@ const WARN = new Color('#d99a1e');
  * 貯金目標があれば「収入 − 支出 − 貯金目標」、無ければ予算の残り。どちらも無ければ null
  */
 function spendableOf(data) {
-  if (data.free !== null && data.hasIncome) return { value: data.free, label: 'あまり' };
+  if (data.free !== null && data.hasIncome) return { value: data.free, label: '予算' };
   return { value: null, label: !data.hasIncome ? '収入が未記録' : '貯金目標が未設定' };
 }
 
@@ -268,17 +272,13 @@ function addBar(stack, ratio, width, height, color) {
 }
 
 /**
- * 使った割合の帯（固定費を除いた支出で見る）。
+ * 使った割合の帯。「予算」（固定費を除いた支出で見る）と「予備費」で同じ物を使う。
  * 濃いバー＝使った割合、細い縦線＝今日の位置（今月のどこまで来たか）。
  * バーが縦線より先なら使いすぎ、手前なら余裕がある、と一目で分かる。
  */
-function addPaceBar(stack, data, width, height) {
-  const sp = spendableOf(data);
-  // 固定費を除いた支出（変動費）で描く。古い保存にしか無い時は支出で代用する
-  const spent = data.variable ?? data.expense;
-  const total = sp.value === null ? Math.max(spent, 1) : spent + Math.max(0, sp.value);
+function addPaceBar(stack, { spent, total, day, days }, width, height) {
   const usedW = Math.max(2, Math.min(width, (spent / Math.max(total, 1)) * width));
-  const elapsedW = Math.max(0, Math.min(width, (data.day / data.daysInMonth) * width));
+  const elapsedW = Math.max(0, Math.min(width, (day / Math.max(days, 1)) * width));
   const over = usedW > elapsedW + width * 0.02;
 
   const bar = stack.addStack();
@@ -301,7 +301,7 @@ function addPaceBar(stack, data, width, height) {
 }
 
 /**
- * 金額の行（「あまり」「予備費」）。左に小さい見出し、右に大きい金額。
+ * 金額の行（「予算」「予備費」）。左に小さい見出し、右に大きい金額。
  * 「あと◯日」は帯の下に小さく出す（addDaysLeft）
  */
 function addMoneyRow(w, { label, text, size, capSize, minus }) {
@@ -358,7 +358,7 @@ function buildWidget(data, family, note) {
   }
   const lock = spendableOf(data);
 
-  // ロック画面（丸）：余りとあと何日
+  // ロック画面（丸）：予算とあと何日
   if (family === 'accessoryCircular') {
     w.addAccessoryWidgetBackground = true;
     const t = w.addText(lock.value === null ? '—' : yen(lock.value).replace('円', ''));
@@ -370,7 +370,7 @@ function buildWidget(data, family, note) {
     s.centerAlignText();
     return w;
   }
-  // ロック画面（横長）：余りと支出、あと何日
+  // ロック画面（横長）：予算と支出、あと何日
   if (family === 'accessoryRectangular') {
     const h = w.addText(lock.value === null ? lock.label : `${lock.label} ${yen(lock.value)}`);
     h.font = Font.boldSystemFont(13);
@@ -386,7 +386,7 @@ function buildWidget(data, family, note) {
     return w;
   }
 
-  // ホーム画面：日付がいちばん大きい。その下に「あまり」「予備費」を同じ形で並べる
+  // ホーム画面：日付がいちばん大きい。その下に「予算」「予備費」を同じ形で並べる
   //   見出し＋金額 → 帯 → あと◯日（小さく右よせ）
   w.backgroundColor = BG;
   w.setPadding(12, 14, 12, 14);
@@ -394,7 +394,7 @@ function buildWidget(data, family, note) {
   const barWidth = family === 'small' ? 128 : 300;
   const bigSize = family === 'small' ? 20 : 24;
   const capSize = family === 'small' ? 10 : 11;
-  const gap = family === 'small' ? 11 : 14; // あまりと予備費の間
+  const gap = family === 'small' ? 11 : 14; // 予算と予備費の間
 
   const title = w.addText(todayText());
   title.font = Font.boldSystemFont(family === 'small' ? 28 : 34);
@@ -414,7 +414,10 @@ function buildWidget(data, family, note) {
     minus: sp.value !== null && sp.value < 0,
   });
   w.addSpacer(3);
-  addPaceBar(w, data, barWidth, 6);
+  // 固定費を除いた支出（変動費）で描く。古い保存にしか無い時は支出で代用する
+  const spent = data.variable ?? data.expense;
+  const total = sp.value === null ? Math.max(spent, 1) : spent + Math.max(0, sp.value);
+  addPaceBar(w, { spent, total, day: data.day, days: data.daysInMonth }, barWidth, 6);
   w.addSpacer(2);
   addDaysLeft(w, data.daysLeft, capSize);
 
@@ -428,13 +431,8 @@ function buildWidget(data, family, note) {
       minus: data.reserve.balance < 0,
     });
     w.addSpacer(3);
-    addBar(
-      w,
-      Math.max(0, data.reserve.balance) / Math.max(data.reserve.target, 1),
-      barWidth,
-      6,
-      data.reserve.balance < 0 ? WARN : ACCENT
-    );
+    const r = data.reserve;
+    addPaceBar(w, { spent: r.spent, total: r.target, day: r.day ?? 0, days: r.totalDays ?? 1 }, barWidth, 6);
     w.addSpacer(2);
     addDaysLeft(w, data.reserve.daysLeft, capSize);
   }
@@ -518,7 +516,7 @@ if (config.runsInWidget) {
     a.message = error
       ? String(error.message ?? error)
       : `${data.month}\n収入 ${yen(data.income)}\n支出 ${yen(data.expense)}\n貯金 ${yen(data.savings)}\n` +
-        `余り ${data.free === null ? '（貯金目標が未設定）' : yen(data.free)}` +
+        `予算 ${data.free === null ? '（貯金目標が未設定）' : yen(data.free)}` +
         (data.reserve?.on ? `\n予備費の残り ${yen(data.reserve.balance)} / ${yen(data.reserve.target)}` : '') +
         (data.pending ? `\n※ 固定費 ${data.pending}件が未反映（アプリを開くと入ります）` : '');
     a.addAction('OK');

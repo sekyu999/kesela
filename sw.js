@@ -4,7 +4,7 @@
 // 途中で失敗したりエラーが返ったりした時は切り替わらないので、壊れた画面が保存されることはない。
 
 // 版と、ファイルの中身から作る印（- の後ろ）は node tools/release.mjs <版> で入れる（APP_FILES もそのコマンドで作り直す）
-const CACHE = 'kesela-1.28.0-2f50f0e5';
+const CACHE = 'kesela-1.29.0-be8d3fc1';
 
 // オフラインでも開けるように最初に保存しておくファイル
 const APP_FILES = [

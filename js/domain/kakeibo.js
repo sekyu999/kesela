@@ -1,10 +1,10 @@
-// 家計簿：月ごとの集計・予算・自由に使えるお金。画面や DB には依存しない純粋な関数。
+// 家計簿：月ごとの集計・予算（自由に使えるお金）。画面や DB には依存しない純粋な関数。
 //
 // 考え方（docs/KAKEIBO-PLAN.md 4章）
 //   今月の収入   = その月の income の合計（固定収入＝給与を含む）
 //   今月の支出   = その月の expense の合計（固定費を含む）
 //   今月の貯金額 = 収入 − 支出
-//   自由に使えるお金 = 収入 − 支出 − 貯金目標
+//   予算（残り） = 収入 − 支出 − 貯金目標
 // 固定費も固定収入も月初に1件ずつ記録済みなので、どの式も支出を1回しか引かない。
 
 
@@ -315,7 +315,7 @@ export function validateTransactionInput(raw) {
 // 「xか月にy円まで」の、ふだんの家計とは別に使ってよいお金。
 // ・毎月 y÷x ずつ枠が増える（たまる上限は y）
 // ・記録に「予備費から出す」の印（reserve）を付けると、その支出は枠から引かれ、
-//   支出・貯金額・自由に使えるお金には入らない
+//   支出・貯金額・予算には入らない
 //   保存の形： reserve = { months: 4, amount: 100000, startMonth: '2026-12' }
 
 /** 予備費の設定を整える（おかしい値は null） */
@@ -369,6 +369,26 @@ export function reserveState(reserve, reserveRows, month) {
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const spent = sumAmount(rows);
   return { target: r.amount, months: r.months, from, to, rows, spent, balance: r.amount - spent, over: spent > r.amount };
+}
+
+/**
+ * 予備費の期間のうち、今日が何日目で、今日を含めてあと何日あるか。
+ * 今日がその期間に入っていなければ null（過ぎた期間・先の期間を見ている時）
+ * @param {{from:string, to:string}} period YYYY-MM
+ * @param {string} today YYYY-MM-DD
+ * @returns {{day:number, totalDays:number, daysLeft:number}|null}
+ */
+export function reserveDays({ from, to }, today) {
+  const month = monthOf(today);
+  if (month < from || month > to) return null;
+  const utc = (y, m, d) => Date.UTC(y, m - 1, d) / 86400000; // 夏時間でずれないよう UTC で数える
+  const [fy, fm] = from.split('-').map(Number);
+  const [ty, tm] = to.split('-').map(Number);
+  const [y, m, d] = today.split('-').map(Number);
+  const first = utc(fy, fm, 1);
+  const totalDays = utc(ty, tm + 1, 1) - first;
+  const day = utc(y, m, d) - first + 1;
+  return { day, totalDays, daysLeft: totalDays - day + 1 };
 }
 
 /**
